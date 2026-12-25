@@ -40,6 +40,7 @@ void Menu::CloseActiveWindow()
 {
     m_Visible = false;
     m_State = MenuState::Closed;
+    Branding::UnlockFloatingLogo();
 }
 
 void Menu::Close()
