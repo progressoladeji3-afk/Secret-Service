@@ -30,6 +30,8 @@ MYMODCFG(net.progress.secretservice, SecretService, 0.2.0, Progress)
 
 CVector2D_Touch *m_vecCachedPos = nullptr;
 bool *CTouchInterface_m_bTouchDown = nullptr;
+CVector2D_Touch (*TouchGetPosition)(int touchIndex) = nullptr;
+bool (*TouchIsDown)(int touchIndex) = nullptr;
 uintptr_t* pVehiclePool = nullptr;
 uintptr_t* pPedPool = nullptr;
 
@@ -154,6 +156,11 @@ extern "C" void OnModLoad()
     if (!CTouchInterface_m_bTouchDown)
         SET_TO(CTouchInterface_m_bTouchDown, aml->GetSym(hGTASA, "_ZN15CTouchInterface12m_bTouchDownE"));
 
+    // Use the game's own touch accessors where exported; keep global fields as
+    // a fallback for builds where these method symbols are hidden.
+    SET_TO(TouchGetPosition, aml->GetSym(hGTASA, "_ZN15CTouchInterface16GetTouchPositionEi"));
+    SET_TO(TouchIsDown, aml->GetSym(hGTASA, "_ZN15CTouchInterface11IsTouchDownEi"));
+
     SET_TO(pVehiclePool, aml->GetSym(hGTASA, "_ZN6CPools15ms_pVehiclePoolE"));
     SET_TO(pPedPool, aml->GetSym(hGTASA, "_ZN6CPools11ms_pPedPoolE"));
     SET_TO(ScreenGetWidth, aml->GetSym(hGTASA, "_Z17OS_ScreenGetWidthv"));
@@ -163,14 +170,18 @@ extern "C" void OnModLoad()
     SET_TO(GetPedRef, aml->GetSym(hGTASA, "_ZN6CPools9GetPedRefEP4CPed"));
     SET_TO(GetPedFromRef, aml->GetSym(hGTASA, "_ZN6CPools6GetPedEi"));
 
+    Log::Info(std::string("Touch API: IsTouchDown=") + (TouchIsDown ? "resolved" : "missing") +
+              ", GetTouchPosition=" + (TouchGetPosition ? "resolved" : "missing"));
     if (!m_vecCachedPos)
         Log::Error("m_vecCachedPos not resolved");
     if (!CTouchInterface_m_bTouchDown)
-        Log::Error("CTouchInterface_m_bTouchDown not resolved");
-    else
-        Log::Info("Touch down pointer resolved");
+        Log::Error("m_bTouchDown not resolved");
+    if (!TouchIsDown && !CTouchInterface_m_bTouchDown)
+        Log::Error("No native touch-down source resolved");
+    if (!TouchGetPosition && !m_vecCachedPos)
+        Log::Error("No native touch-position source resolved");
 
-    Draw::Init(); // optional rects only; MenuVSL handles real UI
+    Draw::Init();
 
     HOOKPLT(UpdateGameLogic, gameAddr + 0x66FE58);
     HOOKPLT(PreRenderEnd, gameAddr + 0x674188);
