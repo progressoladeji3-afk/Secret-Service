@@ -15,6 +15,7 @@
 #include "Utils/Branding.h"
 #include "Menu/Draw.h"
 #include "Mod.h"
+#include "menuvsl/IMenuVSL.h"
 #include "opcodes.h"
 
 #include "cleo.h"
@@ -46,20 +47,6 @@ bool* codePaused = nullptr;
 int nGameLoaded = -1;
 
 void* g_menuVSL = nullptr;
-
-DECL_HOOK(void*, UpdateGameLogic, uintptr_t a1)
-{
-    if (nGameLoaded == 0)
-        Mod::Update(16);
-    return UpdateGameLogic(a1);
-}
-
-DECL_HOOK(void, PreRenderEnd, void* self)
-{
-    PreRenderEnd(self);
-    if (nGameLoaded == 0)
-        Mod::Draw();
-}
 
 std::string CheckModVersion(std::vector<std::string> GUIDs, std::vector<std::string> versions)
 {
@@ -172,9 +159,6 @@ extern "C" void OnModLoad()
 
     Draw::Init(); // optional rects only; MenuVSL handles real UI
 
-    HOOKPLT(UpdateGameLogic, gameAddr + 0x66FE58);
-    HOOKPLT(PreRenderEnd, gameAddr + 0x674188);
-
     Log::Info("Registering CLEO opcodes...");
     __reg_op_func(PROCESS_SECRETSERVICE, PROCESS_SECRETSERVICE);
     __reg_op_func(SS_SEND_TOUCH, SS_SEND_TOUCH);
@@ -182,6 +166,25 @@ extern "C" void OnModLoad()
     SSConfig::Load();
     Mod::Init();
     Branding::Init();
+
+    // MenuVSL already owns the GTA update/render hooks. Register our work through
+    // its public callbacks instead of installing competing hooks at the same addresses.
+    if (g_menuVSL)
+    {
+        IMenuVSL* menuVSL = reinterpret_cast<IMenuVSL*>(g_menuVSL);
+        menuVSL->AddOnUpdate([]() {
+            if (nGameLoaded == 0 && g_menuVSL)
+            {
+                IMenuVSL* mv = reinterpret_cast<IMenuVSL*>(g_menuVSL);
+                Mod::Update((int)mv->deltaTime);
+            }
+        });
+        menuVSL->AddOnRender([]() {
+            if (nGameLoaded == 0)
+                Mod::Draw();
+        });
+        Log::Info("Registered Secret-Service through MenuVSL AddOnUpdate/AddOnRender; duplicate GTA hooks disabled");
+    }
 
     Log::Info("Load() END - SECRET SERVICE v0.2.0 ready");
     if (g_menuVSL)
