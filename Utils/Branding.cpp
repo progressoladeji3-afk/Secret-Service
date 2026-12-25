@@ -26,7 +26,7 @@ static int g_LogoLoadDelayMs = 0;
 
 static float g_LogoX = 40.0f;
 static float g_LogoY = 160.0f;
-static const float LOGO_SIZE = 64.0f;
+static const float LOGO_SIZE = 96.0f; // enlarged (was 64)
 static bool g_Dragging = false;
 static float g_DragOffX = 0.0f;
 static float g_DragOffY = 0.0f;
@@ -37,7 +37,6 @@ static bool g_LogoTapped = false;
 static bool g_MovedBeyondTap = false;
 static const float TAP_SLOP = 16.0f;
 
-// Wide limits so logo can travel full phone screen (touch may be device pixels)
 static const float LOGO_MIN = 2.0f;
 static const float LOGO_MAX_X = 2400.0f;
 static const float LOGO_MAX_Y = 1400.0f;
@@ -221,9 +220,9 @@ void Branding::DrawFloatingLogo()
     menuVSL->SetDrawWithFixedScale(true);
 
     menuVSL->DrawRect(
-        CVector2D(g_LogoX - 3.0f, g_LogoY - 3.0f),
-        CVector2D(LOGO_SIZE + 6.0f, LOGO_SIZE + 6.0f),
-        CRGBA(0, 0, 0, 120)
+        CVector2D(g_LogoX - 4.0f, g_LogoY - 4.0f),
+        CVector2D(LOGO_SIZE + 8.0f, LOGO_SIZE + 8.0f),
+        CRGBA(0, 0, 0, 140)
     );
     menuVSL->DrawRect(
         CVector2D(g_LogoX, g_LogoY),
@@ -235,20 +234,20 @@ void Branding::DrawFloatingLogo()
     {
         menuVSL->DrawSprite(
             &g_LogoSprite,
-            CVector2D(g_LogoX + 5.0f, g_LogoY + 5.0f),
-            CVector2D(LOGO_SIZE - 10.0f, LOGO_SIZE - 10.0f)
+            CVector2D(g_LogoX + 6.0f, g_LogoY + 6.0f),
+            CVector2D(LOGO_SIZE - 12.0f, LOGO_SIZE - 12.0f)
         );
     }
     else
     {
         menuVSL->DrawRect(
-            CVector2D(g_LogoX + 12.0f, g_LogoY + 12.0f),
-            CVector2D(LOGO_SIZE - 24.0f, LOGO_SIZE - 24.0f),
+            CVector2D(g_LogoX + 18.0f, g_LogoY + 18.0f),
+            CVector2D(LOGO_SIZE - 36.0f, LOGO_SIZE - 36.0f),
             CRGBA(255, 200, 40, 255)
         );
         menuVSL->DrawString(
             "~y~SS",
-            CVector2D(g_LogoX + LOGO_SIZE * 0.5f, g_LogoY + LOGO_SIZE * 0.35f),
+            CVector2D(g_LogoX + LOGO_SIZE * 0.5f, g_LogoY + LOGO_SIZE * 0.38f),
             CRGBA(12, 28, 72, 255),
             ALIGN_CENTER
         );
