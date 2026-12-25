@@ -154,10 +154,9 @@ void Branding::Init()
 
     CustomUI::Init();
 
-    // Do NOT rely on MenuVSL AddOnRender — SAADOX and other graphics mods
-    // often break it. Drawing is done from Mod::Draw (PreRenderEnd) instead.
-    // MenuVSL is still used only as a DrawRect/DrawString API when available.
-    Log::Info("Branding: UI draw path = Mod::Draw (SAADOX-safe)");
+    // Secret-Service registers its frame drawing through MenuVSL AddOnRender.
+    // This avoids installing a second PreRenderEnd hook at the same GTA address.
+    Log::Info("Branding: UI draw path = MenuVSL AddOnRender callback");
 }
 
 void Branding::Update(int dt)
