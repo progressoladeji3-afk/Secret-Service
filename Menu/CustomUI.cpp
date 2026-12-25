@@ -8,6 +8,7 @@
 #include "../Utils/Config.h"
 #include "../Utils/Input.h"
 #include "../Utils/CleoFunctions.h"
+#include "../Utils/RankAccess.h"
 
 #include "menuvsl/IMenuVSL.h"
 
@@ -18,10 +19,9 @@
 
 struct RwTexture;
 
-// Compact panel on the RIGHT (does not cover whole screen)
 static const float PW = 360.0f;
 static const float PH = 420.0f;
-static const float PX = 560.0f; // right side
+static const float PX = 560.0f;
 static const float PY = 50.0f;
 
 static const CRGBA COL_NAVY(8, 22, 60, 250);
@@ -48,7 +48,7 @@ static bool g_Pressing = false;
 static float g_PressX = 0, g_PressY = 0;
 static int g_ExtraTexDelay = 2500;
 static bool g_ExtraTried = false;
-static int g_MainPage = 0; // 0 = first half of list, 1 = second
+static int g_MainPage = 0; // 0,1,2 — design-doc sections
 
 static CSprite2d g_AgentSprite;
 static CSprite2d g_MissionSprite;
@@ -72,25 +72,10 @@ static bool PointIn(float px, float py, float x, float y, float w, float h)
     return px >= x && px <= x + w && py >= y && py <= y + h;
 }
 
-// Rank gates (Junior = few features; higher ranks unlock more)
-static int RankLevel()
-{
-    if (!Mod::m_IsAgent) return -1;
-    return static_cast<int>(AgentProfile::m_Rank);
-}
-
-static bool CanUseProfile()      { return Mod::m_IsAgent; }
-static bool CanUseAssignment()   { return RankLevel() >= (int)AgentRank::SpecialAgent; }
-static bool CanUseRadio()        { return RankLevel() >= (int)AgentRank::SeniorSpecialAgent; }
-static bool CanUseDept()         { return RankLevel() >= (int)AgentRank::SupervisorySpecialAgent; }
-static bool CanUseAgentCmds()    { return Mod::m_IsAgent; }
-static bool CanUseRecruitment()  { return true; } // civilians apply; agents see status
-
 static void DrawFrame()
 {
     auto* mv = MV();
     if (!mv) return;
-
     mv->DrawRect(CVector2D(PX - 3, PY - 3), CVector2D(PW + 6, PH + 6), COL_BORDER);
     mv->DrawRect(CVector2D(PX, PY), CVector2D(PW, PH), COL_NAVY);
     mv->DrawRect(CVector2D(PX, PY), CVector2D(PW, 3.0f), COL_GOLD);
@@ -120,9 +105,8 @@ static void DrawHeader(const char* title, const char* subtitle)
     mv->DrawRect(CVector2D(PX + 8, PY + 62), CVector2D(PW - 16, 2.0f), COL_GOLD_DIM);
 }
 
-// Title on top, yellow description UNDER (no side-by-side overlap)
 static void DrawMenuItem(float& y, bool alt, const char* title, const char* yellowSub,
-                         bool locked, std::function<void()> onClick)
+                         bool locked, const char* lockRank, std::function<void()> onClick)
 {
     auto* mv = MV();
     if (!mv) return;
@@ -136,11 +120,15 @@ static void DrawMenuItem(float& y, bool alt, const char* title, const char* yell
     mv->DrawRect(CVector2D(rx, y), CVector2D(3.0f, rh), locked ? COL_LOCKED : COL_GOLD);
 
     mv->DrawString(title, CVector2D(rx + 12, y + 8), locked ? COL_LOCKED : COL_WHITE, ALIGN_LEFT);
-    if (yellowSub && yellowSub[0])
+
+    if (locked)
     {
-        std::string sub = locked ? std::string("~s~LOCKED - rank up") : std::string(yellowSub);
-        mv->DrawString(sub.c_str(), CVector2D(rx + 12, y + 28),
-                       locked ? COL_LOCKED : COL_GOLD, ALIGN_LEFT);
+        std::string sub = std::string("~s~Need ") + (lockRank ? lockRank : "higher rank");
+        mv->DrawString(sub.c_str(), CVector2D(rx + 12, y + 28), COL_LOCKED, ALIGN_LEFT);
+    }
+    else if (yellowSub && yellowSub[0])
+    {
+        mv->DrawString(yellowSub, CVector2D(rx + 12, y + 28), COL_GOLD, ALIGN_LEFT);
     }
 
     if (!locked && onClick)
@@ -165,7 +153,16 @@ static void DrawTextLine(float x, float y, const char* t, CRGBA c)
         mv->DrawString(t, CVector2D(x, y), c, ALIGN_LEFT);
 }
 
-// ---- screens ----
+static void LockedNotify(SSFeature f)
+{
+    std::string msg = std::string("Requires ") + RankAccess::RequiredRankName(f);
+    Menu::ShowNotification(msg);
+}
+
+// ---- MAIN: design-doc sections across 3 pages ----
+// Page 0: Profile, Career, Assignments, Active
+// Page 1: Team, Vehicles, VIP, Intelligence
+// Page 2: Stats, Radio, Settings, HQ + Recruitment/Duty
 
 static void DrawMain()
 {
@@ -180,42 +177,75 @@ static void DrawMain()
 
     float y = PY + 92;
 
-    // Page 0: items 1-3 + nav | Page 1: items 4-6 + nav
     if (g_MainPage == 0)
     {
-        DrawMenuItem(y, false, "~y~1. VIEW PROFILE", "~y~Career details and rank",
-                     !CanUseProfile(), []() { Menu::OpenProfile(); });
+        bool p = RankAccess::Can(SSFeature::AgentProfile);
+        DrawMenuItem(y, false, "~y~1. AGENT PROFILE", "~y~Name rank and ID",
+                     !p, RankAccess::RequiredRankName(SSFeature::AgentProfile),
+                     []() { Menu::OpenProfile(); });
 
-        DrawMenuItem(y, true, "~y~2. ACTIVE ASSIGNMENT", "~y~Current mission",
-                     !CanUseAssignment(), []() { Menu::OpenAssignment(); });
+        bool a = RankAccess::Can(SSFeature::AvailableAssignments);
+        DrawMenuItem(y, true, "~y~2. ASSIGNMENTS", "~y~Available missions",
+                     !a, RankAccess::RequiredRankName(SSFeature::AvailableAssignments),
+                     []() { Menu::OpenAssignment(); });
 
-        DrawMenuItem(y, false, "~y~3. RADIO AND DISPATCH", "~y~Alerts and updates",
-                     !CanUseRadio(), []() { Menu::OpenRadio(); });
+        bool act = RankAccess::Can(SSFeature::ActiveAssignment);
+        DrawMenuItem(y, false, "~y~3. ACTIVE ASSIGNMENT", "~y~Current operation",
+                     !act, RankAccess::RequiredRankName(SSFeature::ActiveAssignment),
+                     []() { Menu::OpenAssignment(); });
 
-        DrawButton(PX + 12, y + 4, 100, 34, "~w~EXIT", CRGBA(50, 55, 75, 255), []() {
-            Menu::Close();
-        });
-        DrawButton(PX + PW - 130, y + 4, 110, 34, "~w~NEXT >", COL_BTN_BLUE, []() {
-            g_MainPage = 1;
-        });
+        DrawButton(PX + 12, y + 4, 100, 34, "~w~EXIT", CRGBA(50, 55, 75, 255), []() { Menu::Close(); });
+        DrawButton(PX + PW - 130, y + 4, 110, 34, "~w~NEXT >", COL_BTN_BLUE, []() { g_MainPage = 1; });
+    }
+    else if (g_MainPage == 1)
+    {
+        bool team = RankAccess::Can(SSFeature::SecurityTeam);
+        DrawMenuItem(y, false, "~y~4. SECURITY TEAM", "~y~Bodyguards and commands",
+                     !team, RankAccess::RequiredRankName(SSFeature::SecurityTeam),
+                     []() { Menu::ShowNotification("Security Team — coming soon"); });
+
+        bool veh = RankAccess::Can(SSFeature::VehicleManagement);
+        DrawMenuItem(y, true, "~y~5. VEHICLES", "~y~Garage and convoy",
+                     !veh, RankAccess::RequiredRankName(SSFeature::VehicleManagement),
+                     []() { Menu::ShowNotification("Vehicle Management — coming soon"); });
+
+        bool vip = RankAccess::Can(SSFeature::VipEscort);
+        DrawMenuItem(y, false, "~y~6. VIP PROTECTION", "~y~Escort and motorcade",
+                     !vip, RankAccess::RequiredRankName(SSFeature::VipEscort),
+                     []() { Menu::ShowNotification("VIP Protection — coming soon"); });
+
+        DrawButton(PX + 12, y + 4, 110, 34, "~w~< PREV", COL_BTN_BLUE, []() { g_MainPage = 0; });
+        DrawButton(PX + PW - 130, y + 4, 110, 34, "~w~NEXT >", COL_BTN_BLUE, []() { g_MainPage = 2; });
     }
     else
     {
-        DrawMenuItem(y, false, "~y~4. DEPARTMENT SERVICES", "~y~Support tools",
-                     !CanUseDept(), []() { Menu::OpenDeptServices(); });
+        bool radio = RankAccess::Can(SSFeature::RadioDispatch);
+        DrawMenuItem(y, false, "~y~7. RADIO DISPATCH", "~y~Alerts and orders",
+                     !radio, RankAccess::RequiredRankName(SSFeature::RadioDispatch),
+                     []() { Menu::OpenRadio(); });
 
-        DrawMenuItem(y, true, "~y~5. RECRUITMENT", "~y~Join the Service",
-                     false, []() { Menu::OpenRecruitment(); });
+        bool intel = RankAccess::Can(SSFeature::Intelligence);
+        DrawMenuItem(y, true, "~y~8. INTELLIGENCE", "~y~Briefings and intel",
+                     !intel, RankAccess::RequiredRankName(SSFeature::Intelligence),
+                     []() { Menu::ShowNotification("Intelligence — coming soon"); });
 
-        DrawMenuItem(y, false, "~y~6. AGENT COMMANDS", "~y~Duty and options",
-                     !CanUseAgentCmds(), []() { Menu::OpenAgentCommands(); });
+        // Duty always for agents; Recruitment for civilians
+        if (RankAccess::IsAgent())
+        {
+            bool duty = RankAccess::Can(SSFeature::DutyToggle);
+            DrawMenuItem(y, false, "~y~9. AGENT COMMANDS", "~y~Duty and options",
+                         !duty, RankAccess::RequiredRankName(SSFeature::DutyToggle),
+                         []() { Menu::OpenAgentCommands(); });
+        }
+        else
+        {
+            DrawMenuItem(y, false, "~y~9. RECRUITMENT", "~y~Join the Service",
+                         false, "",
+                         []() { Menu::OpenRecruitment(); });
+        }
 
-        DrawButton(PX + 12, y + 4, 110, 34, "~w~< PREV", COL_BTN_BLUE, []() {
-            g_MainPage = 0;
-        });
-        DrawButton(PX + PW - 120, y + 4, 100, 34, "~w~EXIT", CRGBA(50, 55, 75, 255), []() {
-            Menu::Close();
-        });
+        DrawButton(PX + 12, y + 4, 110, 34, "~w~< PREV", COL_BTN_BLUE, []() { g_MainPage = 1; });
+        DrawButton(PX + PW - 120, y + 4, 100, 34, "~w~EXIT", CRGBA(50, 55, 75, 255), []() { Menu::Close(); });
     }
 }
 
@@ -228,7 +258,6 @@ static void DrawRecruitment()
     auto* mv = MV();
     if (!mv) return;
 
-    // Portrait — agent.png fills this when provided
     float picX = PX + 14, picY = PY + 78, picW = 100, picH = 120;
     mv->DrawRect(CVector2D(picX - 2, picY - 2), CVector2D(picW + 4, picH + 4), COL_GOLD);
     mv->DrawRect(CVector2D(picX, picY), CVector2D(picW, picH), CRGBA(20, 30, 55, 255));
@@ -241,10 +270,8 @@ static void DrawRecruitment()
     DrawTextLine(tx, PY + 80, "~y~JOIN THE SERVICE", COL_GOLD);
     DrawTextLine(tx, PY + 105, "~w~Serve your country.", COL_WHITE);
     DrawTextLine(tx, PY + 125, "~w~Protect leaders.", COL_WHITE);
-    DrawTextLine(tx, PY + 155, "~y~Requirements:", COL_GOLD);
-    DrawTextLine(tx, PY + 175, "~w~18+ years", COL_MUTED);
-    DrawTextLine(tx, PY + 193, "~w~Good conduct", COL_MUTED);
-    DrawTextLine(tx, PY + 211, "~w~Clearance", COL_MUTED);
+    DrawTextLine(tx, PY + 155, "~y~Start rank:", COL_GOLD);
+    DrawTextLine(tx, PY + 175, "~w~Junior Agent", COL_MUTED);
 
     float by = PY + PH - 58;
     if (Mod::m_IsAgent)
@@ -259,7 +286,7 @@ static void DrawRecruitment()
                 SecretServiceHQ::AcceptRecruitment();
             else
                 Mod::JoinAgency();
-            Menu::ShowNotification("Welcome, Agent.");
+            Menu::ShowNotification("Welcome, Junior Agent.");
             Menu::OpenMain();
         });
         DrawButton(PX + 170, by, 110, 36, "~w~CANCEL", CRGBA(50, 60, 90, 255), []() {
@@ -292,20 +319,20 @@ static void DrawProfile()
         mv->DrawString("~y~PHOTO", CVector2D(picX + picW * 0.5f, picY + 45), COL_GOLD, ALIGN_CENTER);
 
     float tx = picX + picW + 12;
-    if (!Mod::m_IsAgent)
+    if (!RankAccess::Can(SSFeature::AgentProfile))
     {
         DrawTextLine(tx, PY + 90, "~r~No profile.", COL_RED);
         DrawTextLine(tx, PY + 115, "~w~Enlist first.", COL_MUTED);
     }
     else
     {
-        // Short lines so nothing overflows the small panel
         DrawTextLine(tx, PY + 80, ("~w~Name ~y~" + AgentProfile::m_AgentName).c_str(), COL_WHITE);
         DrawTextLine(tx, PY + 102, ("~w~Rank ~y~" + AgentProfile::GetRankName()).c_str(), COL_WHITE);
         DrawTextLine(tx, PY + 124, ("~w~ID ~y~USSS-" + std::to_string(1000 + AgentProfile::m_Reputation)).c_str(), COL_WHITE);
         DrawTextLine(tx, PY + 146, "~w~Dept ~y~Pres. Security", COL_WHITE);
         DrawTextLine(tx, PY + 168, Mod::m_Enabled ? "~w~Status ~g~ON DUTY" : "~w~Status ~w~OFF DUTY", COL_WHITE);
         DrawTextLine(tx, PY + 190, ("~w~Rep ~y~" + std::to_string(AgentProfile::m_Reputation)).c_str(), COL_WHITE);
+        DrawTextLine(tx, PY + 212, ("~w~Jobs ~y~" + std::to_string(AgentProfile::m_TotalAssignments)).c_str(), COL_WHITE);
     }
 
     DrawTextLine(PX + 14, PY + PH - 88, "~s~Integrity. Vigilance.", COL_MUTED);
@@ -316,23 +343,32 @@ static void DrawAssignment()
 {
     ClearHits();
     DrawFrame();
-    DrawHeader("~y~ACTIVE ASSIGNMENT", "~y~CURRENT OPERATION");
+    DrawHeader("~y~ASSIGNMENTS", "~y~OPERATIONS");
 
     auto* mv = MV();
     if (!mv) return;
 
-    float picX = PX + 14, picY = PY + 78, picW = PW - 28, picH = 90;
+    float picX = PX + 14, picY = PY + 78, picW = PW - 28, picH = 80;
     mv->DrawRect(CVector2D(picX - 2, picY - 2), CVector2D(picW + 4, picH + 4), COL_GOLD);
     mv->DrawRect(CVector2D(picX, picY), CVector2D(picW, picH), CRGBA(20, 30, 55, 255));
     if (g_MissionOk && g_MissionSprite.m_pTexture)
         mv->DrawSprite(&g_MissionSprite, CVector2D(picX, picY), CVector2D(picW, picH));
     else
-        mv->DrawString("~y~MISSION PHOTO", CVector2D(picX + picW * 0.5f, picY + 35), COL_GOLD, ALIGN_CENTER);
+        mv->DrawString("~y~MISSION PHOTO", CVector2D(picX + picW * 0.5f, picY + 30), COL_GOLD, ALIGN_CENTER);
 
-    float ty = picY + picH + 14;
-    if (!CanUseAssignment())
+    float ty = picY + picH + 12;
+
+    if (!RankAccess::Can(SSFeature::BasicAssignments))
     {
-        DrawTextLine(PX + 14, ty, "~r~Locked until Special Agent.", COL_RED);
+        DrawTextLine(PX + 14, ty, "~r~Join as Junior Agent", COL_RED);
+        DrawTextLine(PX + 14, ty + 22, "~r~to receive jobs.", COL_RED);
+    }
+    else if (!RankAccess::Can(SSFeature::ActiveAssignment))
+    {
+        // Junior: only basic patrol mentioned
+        DrawTextLine(PX + 14, ty, "~y~Junior unlock:", COL_GOLD);
+        DrawTextLine(PX + 14, ty + 22, "~w~Security Patrol only", COL_WHITE);
+        DrawTextLine(PX + 14, ty + 44, "~s~More jobs at Special Agent", COL_MUTED);
     }
     else if (!Mod::m_Enabled)
     {
@@ -348,7 +384,7 @@ static void DrawAssignment()
 
     float by = PY + PH - 58;
     DrawButton(PX + 14, by, 100, 36, "~w~BACK", COL_BTN_BLUE, []() { Menu::OpenMain(); });
-    if (CanUseAssignment() && Mod::m_Enabled)
+    if (RankAccess::Can(SSFeature::DutyToggle) && Mod::m_Enabled)
     {
         DrawButton(PX + 130, by, 140, 36, "~r~STAND DOWN", COL_RED, []() {
             Mod::ToggleDuty(false);
@@ -361,21 +397,22 @@ static void DrawRadio()
 {
     ClearHits();
     DrawFrame();
-    DrawHeader("~y~RADIO AND DISPATCH", "~y~DISPATCH CHANNEL");
+    DrawHeader("~y~RADIO DISPATCH", "~y~COMMUNICATIONS");
 
     float y = PY + 80;
-    if (!CanUseRadio())
+    if (!RankAccess::Can(SSFeature::RadioDispatch))
     {
-        DrawTextLine(PX + 14, y, "~r~Locked until Senior", COL_RED);
-        DrawTextLine(PX + 14, y + 24, "~r~Special Agent.", COL_RED);
+        DrawTextLine(PX + 14, y, "~r~Locked", COL_RED);
+        DrawTextLine(PX + 14, y + 24,
+            (std::string("~s~Need ") + RankAccess::RequiredRankName(SSFeature::RadioDispatch)).c_str(),
+            COL_MUTED);
     }
     else
     {
         DrawTextLine(PX + 14, y, "~g~Channel open.", COL_GREEN);
-        DrawTextLine(PX + 14, y + 28, "~s~All units maintain", COL_MUTED);
-        DrawTextLine(PX + 14, y + 50, "~s~awareness.", COL_MUTED);
-        DrawTextLine(PX + 14, y + 72, "~s~HQ secure.", COL_MUTED);
-        DrawButton(PX + 14, y + 110, 160, 36, "~w~ACKNOWLEDGE", COL_BTN_BLUE, []() {
+        DrawTextLine(PX + 14, y + 28, "~s~Dispatch online.", COL_MUTED);
+        DrawTextLine(PX + 14, y + 50, "~s~HQ secure.", COL_MUTED);
+        DrawButton(PX + 14, y + 90, 160, 36, "~w~ACKNOWLEDGE", COL_BTN_BLUE, []() {
             Menu::ShowNotification("Copy that, Dispatch.");
         });
     }
@@ -385,24 +422,29 @@ static void DrawRadio()
 
 static void DrawDept()
 {
+    // Maps to Vehicle / Team style support — rank gated
     ClearHits();
     DrawFrame();
-    DrawHeader("~y~DEPARTMENT SERVICES", "~y~SERVICES AND SUPPORT");
+    DrawHeader("~y~DEPARTMENT SERVICES", "~y~SUPPORT");
 
     float y = PY + 78;
-    if (!CanUseDept())
+    if (!RankAccess::Can(SSFeature::VehicleManagement))
     {
-        DrawTextLine(PX + 14, y, "~r~Locked until", COL_RED);
-        DrawTextLine(PX + 14, y + 24, "~r~Supervisory SA.", COL_RED);
+        DrawTextLine(PX + 14, y, "~r~Locked", COL_RED);
+        DrawTextLine(PX + 14, y + 24,
+            (std::string("~s~Need ") + RankAccess::RequiredRankName(SSFeature::VehicleManagement)).c_str(),
+            COL_MUTED);
     }
     else
     {
         DrawMenuItem(y, false, "~w~Security Briefings", "~y~Latest updates",
-                     false, []() { Menu::ShowNotification("Security briefings soon."); });
-        DrawMenuItem(y, true, "~w~Training Programs", "~y~Improve skills",
-                     false, []() { Menu::ShowNotification("Training soon."); });
-        DrawMenuItem(y, false, "~w~Equipment Access", "~y~Authorized gear",
-                     false, []() { Menu::ShowNotification("Equipment soon."); });
+                     false, "", []() { Menu::ShowNotification("Briefings — soon"); });
+        DrawMenuItem(y, true, "~w~Equipment", "~y~Authorized gear",
+                     false, "", []() { Menu::ShowNotification("Equipment — soon"); });
+        DrawMenuItem(y, false, "~w~Transport", "~y~Official vehicles",
+                     !RankAccess::Can(SSFeature::FullFleet),
+                     RankAccess::RequiredRankName(SSFeature::FullFleet),
+                     []() { Menu::ShowNotification("Transport — soon"); });
     }
 
     DrawButton(PX + 14, PY + PH - 58, 120, 36, "~w~BACK", COL_BTN_BLUE, []() { Menu::OpenMain(); });
@@ -415,7 +457,7 @@ static void DrawAgentCmds()
     DrawHeader("~y~AGENT COMMANDS", "~y~DUTY AND OPTIONS");
 
     float y = PY + 80;
-    if (!Mod::m_IsAgent)
+    if (!RankAccess::Can(SSFeature::DutyToggle))
     {
         DrawTextLine(PX + 14, y, "~r~Not an agent yet.", COL_RED);
     }
@@ -423,16 +465,16 @@ static void DrawAgentCmds()
     {
         if (Mod::m_Enabled)
             DrawMenuItem(y, false, "~r~GO OFF DUTY", "~y~Stand down",
-                         false, []() { Mod::ToggleDuty(false); });
+                         false, "", []() { Mod::ToggleDuty(false); });
         else
             DrawMenuItem(y, false, "~g~GO ON DUTY", "~y~Report for duty",
-                         false, []() { Mod::ToggleDuty(true); });
+                         false, "", []() { Mod::ToggleDuty(true); });
 
         DrawMenuItem(y, true, "~w~OPEN PROFILE", "~y~Career file",
-                     false, []() { Menu::OpenProfile(); });
+                     false, "", []() { Menu::OpenProfile(); });
 
         DrawMenuItem(y, false, "~w~ABOUT", "~y~Mod credits",
-                     false, []() { Mod::ShowCredits(); });
+                     false, "", []() { Mod::ShowCredits(); });
     }
 
     DrawButton(PX + 14, PY + PH - 58, 120, 36, "~w~BACK", COL_BTN_BLUE, []() { Menu::OpenMain(); });
@@ -445,18 +487,14 @@ void CustomUI::Init()
     g_AgentOk = false;
     g_MissionOk = false;
     g_MainPage = 0;
-    Log::Info("CustomUI::Init — compact right panel + rank gates");
+    Log::Info("CustomUI::Init — design-doc rank locks active");
 }
 
 static void* LoadTexSafe(IMenuVSL* mv, const std::string& path, const char* name)
 {
     struct stat st;
     if (stat(path.c_str(), &st) != 0) return nullptr;
-    if (st.st_size > 400 * 1024)
-    {
-        Log::Error(std::string("CustomUI: ") + name + " too large — skip");
-        return nullptr;
-    }
+    if (st.st_size > 400 * 1024) return nullptr;
     try { return mv->LoadRwTextureFromFile(path, name, false); }
     catch (...) { return nullptr; }
 }
@@ -473,13 +511,11 @@ void CustomUI::TryLoadExtraTextures()
     {
         g_AgentSprite.m_pTexture = reinterpret_cast<RwTexture*>(t);
         g_AgentOk = true;
-        Log::Info("CustomUI: loaded agent.png");
     }
     if (void* t = LoadTexSafe(mv, base + "mission.png", "ss_mission"))
     {
         g_MissionSprite.m_pTexture = reinterpret_cast<RwTexture*>(t);
         g_MissionOk = true;
-        Log::Info("CustomUI: loaded mission.png");
     }
 }
 
@@ -532,8 +568,6 @@ void CustomUI::Draw()
     if (!mv) return;
 
     mv->SetDrawWithFixedScale(true);
-
-    // NO full-screen dim — user request
 
     switch (Menu::m_State)
     {
