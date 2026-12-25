@@ -25,6 +25,10 @@ static DEFOPCODE(0177, SET_OBJECT_HEADING, if);
 static DEFOPCODE(01BC, SET_OBJECT_COORDINATES, ifff);
 static DEFOPCODE(04D9, FREEZE_OBJECT_POSITION, ib);
 
+// Pickups (Danilo ModPolicia duty style)
+static DEFOPCODE(0213, CREATE_PICKUP, iifffv); // 0213: $PICKUP = create_pickup 1210 type 6 at x y z
+static DEFOPCODE(0215, DESTROY_PICKUP, i);     // 0215: destroy_pickup $PICKUP
+
 bool CleoFunctions::PLAYER_DEFINED(int playerId)
 {
     if (!sautils) return true;
@@ -125,6 +129,11 @@ bool CleoFunctions::HAS_MODEL_LOADED(int modelId)
     return sautils->ScriptCommand(&scm_HAS_MODEL_LOADED, modelId);
 }
 
+bool CleoFunctions::MODEL_AVAILABLE(int modelId)
+{
+    return HAS_MODEL_LOADED(modelId);
+}
+
 void CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(int modelId)
 {
     if (!sautils || modelId <= 0) return;
@@ -161,4 +170,18 @@ void CleoFunctions::FREEZE_OBJECT_POSITION(int objectHandle, bool freeze)
 {
     if (!sautils || objectHandle == 0) return;
     sautils->ScriptCommand(&scm_FREEZE_OBJECT_POSITION, objectHandle, freeze ? 1 : 0);
+}
+
+int CleoFunctions::CREATE_PICKUP(int modelId, int pickupType, float x, float y, float z)
+{
+    if (!sautils || modelId <= 0) return 0;
+    int handle = 0;
+    sautils->ScriptCommand(&scm_CREATE_PICKUP, modelId, pickupType, x, y, z, &handle);
+    return handle;
+}
+
+void CleoFunctions::DESTROY_PICKUP(int pickupHandle)
+{
+    if (!sautils || pickupHandle == 0) return;
+    sautils->ScriptCommand(&scm_DESTROY_PICKUP, pickupHandle);
 }
