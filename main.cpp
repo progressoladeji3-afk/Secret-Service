@@ -9,6 +9,7 @@
 #include "Utils/Log.h"
 #include "Utils/Config.h"
 #include "Mod.h"
+#include "opcodes.h"
 
 // CLEO
 #include "cleo.h"
@@ -45,7 +46,8 @@ int nGameLoaded = -1;
 
 DECL_HOOK(void*, UpdateGameLogic, uintptr_t a1)
 {
-    // Master per-frame update will be driven from CLEO opcode or here later
+    // Fallback / secondary update path
+    // Primary path is the CLEO opcode PROCESS_SECRETSERVICE
     return UpdateGameLogic(a1);
 }
 
@@ -149,9 +151,15 @@ extern "C" void OnModLoad()
 
     HOOKPLT(UpdateGameLogic, gameAddr + 0x66FE58);
 
+    // Register custom CLEO opcodes (this is how the Update loop is driven)
+    Log::Info("Registering CLEO opcodes...");
+    __reg_op_func(PROCESS_SECRETSERVICE, PROCESS_SECRETSERVICE);
+    __reg_op_func(SS_SEND_TOUCH, SS_SEND_TOUCH);
+
     // Config + core init
     Config::Load();
     Mod::Init();
 
     Log::Info("Load() END - SECRET SERVICE ready");
+    Log::Info("Place the CLEO script (cleo/SecretService.csa) in your CLEO folder.");
 }
