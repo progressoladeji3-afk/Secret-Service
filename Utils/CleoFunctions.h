@@ -3,10 +3,14 @@
 // Thin wrappers around CLEO opcodes (via SAUtils ScriptCommand)
 // Same style as Danilo's CleoFunctions (Mod Policia) — no MenuVSL.
 
+// Guard against redefinition when MenuVSL SimpleGTA.h is also included
+#ifndef __SS_CVECTOR_DEFINED__
+#define __SS_CVECTOR_DEFINED__
 struct CVector
 {
     float x, y, z;
 };
+#endif
 
 class CleoFunctions
 {
