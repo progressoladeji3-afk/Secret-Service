@@ -1,7 +1,7 @@
 // SECRET SERVICE - GTA SA Android
-// Native C++17 AML mod — MenuVSL is OPTIONAL (logo + full menu UI when present).
-// Core HQ / recruitment / duty works without MenuVSL (SAADOX-safe).
-// HQ visual = Danilo ModPolicia duty pickup (model 1247 star / 1210 style)
+// Native C++17 AML mod — menu draws with game CSprite2d/CFont (no MenuVSL required).
+// Same draw path Danilo's MenuVSL uses internally → works with SAADOX.
+// HQ visual = duty pickup (model 1247 star / ModPolicia style)
 
 #include <mod/amlmod.h>
 #include <mod/logger.h>
@@ -14,6 +14,7 @@
 #include "Utils/Log.h"
 #include "Utils/Config.h"
 #include "Utils/Branding.h"
+#include "Menu/Draw.h"
 #include "Mod.h"
 #include "opcodes.h"
 
@@ -26,7 +27,7 @@ ISAUtils* sautils = NULL;
 struct CVector2D { float x, y; };
 class CCamera;
 
-MYMODCFG(net.progress.secretservice, SecretService, 0.1.4, Progress)
+MYMODCFG(net.progress.secretservice, SecretService, 0.1.5, Progress)
 
 CVector2D *m_vecCachedPos = nullptr;
 bool *CTouchInterface_m_bTouchDown = nullptr;
@@ -45,17 +46,21 @@ bool* userPaused = nullptr;
 bool* codePaused = nullptr;
 int nGameLoaded = -1;
 
-// Set by OnModLoad if libMenuVSL is present (optional)
 extern void* g_menuVSL;
 
 DECL_HOOK(void*, UpdateGameLogic, uintptr_t a1)
 {
     if (nGameLoaded == 0)
-    {
         Mod::Update(16);
-        Mod::Draw();
-    }
     return UpdateGameLogic(a1);
+}
+
+// Same hook MenuVSL uses — correct time for CSprite2d / CFont
+DECL_HOOK(void, PreRenderEnd, void* self)
+{
+    PreRenderEnd(self);
+    if (nGameLoaded == 0)
+        Mod::Draw();
 }
 
 std::string CheckModVersion(std::vector<std::string> GUIDs, std::vector<std::string> versions)
@@ -99,12 +104,8 @@ extern "C" void OnModLoad()
     cleo = (cleo_ifs_t*)GetInterface("CLEO");
     sautils = (ISAUtils*)GetInterface("SAUtils");
 
-    // Optional: MenuVSL for logo sprite + drawn menu panel
+    // Optional only — logo texture helper. Menu works without it.
     g_menuVSL = GetInterface("MenuVSL");
-    if (g_menuVSL)
-        Log::Info("MenuVSL interface found — full menu UI + logo enabled");
-    else
-        Log::Info("MenuVSL not found — running without drawn menu (SAADOX-safe)");
 
     if (!cleo)
     {
@@ -126,13 +127,13 @@ extern "C" void OnModLoad()
     );
 
     Log::Info("----------------------------");
-    Log::Info("SECRET SERVICE v0.1.4");
+    Log::Info("SECRET SERVICE v0.1.5");
     Log::Info("CLEO version: " + cleoVersion);
     Log::Info("AML version: " + amlVersion);
     Log::Info("SAUtils: " + std::string(sautils ? "yes" : "NO"));
-    Log::Info("MenuVSL: " + std::string(g_menuVSL ? "yes (logo + menu panel)" : "no (text-only fallback)"));
-    Log::Info("HQ visual: duty pickup 1247 star (TXD-replaceable for USSS logo)");
-    Log::Info("Logo file:  assets/ss_logo.png under AML/SecretService/");
+    Log::Info("Menu draw: native CSprite2d/CFont (SAADOX-safe, no MenuVSL required)");
+    Log::Info("MenuVSL: " + std::string(g_menuVSL ? "present (optional logo boost)" : "not installed"));
+    Log::Info("HQ visual: duty pickup 1247 star");
     Log::Info("----------------------------");
 
     void* hGTASA = dlopen("libGTASA.so", RTLD_LAZY);
@@ -166,7 +167,11 @@ extern "C" void OnModLoad()
     if (!CTouchInterface_m_bTouchDown)
         Log::Error("CTouchInterface_m_bTouchDown not resolved - touch menu will not work");
 
+    // Native menu drawing (CSprite2d / CFont)
+    Draw::Init();
+
     HOOKPLT(UpdateGameLogic, gameAddr + 0x66FE58);
+    HOOKPLT(PreRenderEnd, gameAddr + 0x674188); // same as MenuVSL — correct 2D draw time
 
     Log::Info("Registering CLEO opcodes...");
     __reg_op_func(PROCESS_SECRETSERVICE, PROCESS_SECRETSERVICE);
@@ -175,11 +180,9 @@ extern "C" void OnModLoad()
     SSConfig::Load();
     Mod::Init();
 
-    // Bind logo + menu panel if MenuVSL is available
+    // Optional world-text / logo if MenuVSL happens to be installed
     Branding::Init();
 
     Log::Info("Load() END - SECRET SERVICE ready");
-    Log::Info("HQ: LS City Hall — duty pickup + red marker.");
-    if (Branding::HasMenuVSL())
-        Log::Info("Place ss_logo.png in AML/SecretService/assets/ for menu header logo.");
+    Log::Info("HQ: LS City Hall — duty pickup + red marker. Native menu active.");
 }
