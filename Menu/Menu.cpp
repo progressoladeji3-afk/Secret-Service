@@ -1,6 +1,7 @@
 #include "Menu.h"
 #include "../Mod.h"
 #include "../AgentProfile.h"
+#include "../SecretServiceHQ.h"
 #include "../Utils/Log.h"
 #include "../Utils/Branding.h"
 #include "../Utils/CleoFunctions.h"
@@ -34,7 +35,6 @@ void Menu::Update(int dt)
 
 void Menu::Draw()
 {
-    // MenuVSL draws its own windows
 }
 
 void Menu::CloseActiveWindow()
@@ -93,21 +93,20 @@ void Menu::OpenRecruitment()
 
     auto* accept = win->AddButton("~g~> Accept — become Junior Agent", CRGBA(80, 200, 80));
     accept->onClick = [win]() {
-        Mod::JoinAgency();
-        CleoFunctions::SHOW_TEXT_BOX("SS_YES");
         win->SetToBeRemoved();
         g_ActiveWindow = nullptr;
         Menu::m_Visible = false;
         Menu::m_State = MenuState::Closed;
+        SecretServiceHQ::AcceptRecruitment();
     };
 
     auto* decline = win->AddButton("~r~X Decline", CRGBA(200, 80, 80));
     decline->onClick = [win]() {
-        CleoFunctions::SHOW_TEXT_BOX("SS_NO");
         win->SetToBeRemoved();
         g_ActiveWindow = nullptr;
         Menu::m_Visible = false;
         Menu::m_State = MenuState::Closed;
+        SecretServiceHQ::DeclineRecruitment();
     };
 
     Log::Info("Menu::OpenRecruitment (MenuVSL window)");
