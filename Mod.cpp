@@ -21,7 +21,6 @@ void Mod::Init()
     SecretServiceHQ::Init();
     Menu::Init();
 
-    // If player already has a saved career, mark as agent
     if (AgentProfile::HasProfile())
     {
         m_IsAgent = true;
@@ -33,16 +32,30 @@ void Mod::Init()
 
 void Mod::Update(int dt)
 {
-    if (dt > 60) dt = 60; // safety clamp
+    if (dt > 60) dt = 60;
 
     m_TimePassed += dt;
 
-    // Core systems
+    // Core systems (order matters)
+    Input::Update(dt);
     SecretServiceHQ::Update(dt);
     Menu::Update(dt);
-    Input::Update(dt);
 
-    // Future systems will be added here in order:
+    // Simple test open: if menu is closed and player taps top-left corner area
+    // this lets us open the menu without needing the HQ for testing
+    if (Menu::m_State == MenuState::Closed && Input::WasTouchJustReleased())
+    {
+        float tx = Input::GetTouchX();
+        float ty = Input::GetTouchY();
+
+        // Top-left 80x80 region opens main menu (temporary test control)
+        if (tx < 80.0f && ty < 80.0f)
+        {
+            Menu::OpenMain();
+        }
+    }
+
+    // Future systems (add in this order):
     // Assignments::Update(dt);
     // Convoy::Update(dt);
     // SecurityTeam::Update(dt);
@@ -51,10 +64,7 @@ void Mod::Update(int dt)
 
 void Mod::Draw()
 {
-    // World markers / 3D text for HQ
     SecretServiceHQ::Draw();
-
-    // Built-in 2D menu
     Menu::Draw();
 }
 
@@ -62,8 +72,6 @@ void Mod::ToggleDuty(bool onDuty)
 {
     m_Enabled = onDuty;
     Log::Info(onDuty ? "Agent is now ON DUTY" : "Agent is now OFF DUTY");
-
-    // Future: set player ignored by cops, wanted level, etc.
 }
 
 void Mod::JoinAgency()
@@ -79,6 +87,5 @@ void Mod::JoinAgency()
 
 void Mod::ShowCredits()
 {
-    // Simple text box for now
     Menu::ShowNotification("SECRET SERVICE v0.1.0 by Progress");
 }
