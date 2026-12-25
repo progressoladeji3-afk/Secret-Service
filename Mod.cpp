@@ -4,6 +4,7 @@
 #include "Utils/Input.h"
 #include "Utils/Config.h"
 #include "Utils/CleoFunctions.h"
+#include "Utils/Branding.h"
 #include "AgentProfile.h"
 #include "SecretServiceHQ.h"
 #include "Menu/Menu.h"
@@ -62,11 +63,13 @@ void Mod::Update(int dt)
 
     if (!m_HasCleoInitialized) return;
 
-    // While recruitment is waiting for a choice, phone widget is used for ACCEPT — do not open main menu
+    // While recruitment window is open, don't open main menu
     if (SecretServiceHQ::IsWaitingForRecruitChoice())
         return;
 
-    // Main menu / duty only after you are an agent (or free explore)
+    if (Menu::m_Visible)
+        return;
+
     bool openMenu = false;
 
     if (Menu::m_State == MenuState::Closed && Input::WasTouchJustReleased())
@@ -100,6 +103,7 @@ void Mod::Draw()
     if (!m_HasCleoInitialized) return;
 
     SecretServiceHQ::Draw();
+    // When MenuVSL is present it draws windows itself; Menu::Draw is empty
     Menu::Draw();
 }
 
@@ -125,6 +129,6 @@ void Mod::JoinAgency()
 
 void Mod::ShowCredits()
 {
-    Menu::ShowNotification("SECRET SERVICE v0.1.0 by Progress");
+    Menu::ShowNotification("SECRET SERVICE v0.2.0 by Progress");
     CleoFunctions::SHOW_TEXT_BOX("SS_RDY");
 }
