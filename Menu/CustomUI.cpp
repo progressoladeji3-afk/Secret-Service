@@ -96,27 +96,44 @@ static void ClampPanel() {
     if (g_PY > 1200.0f) g_PY = 1200.0f;
 }
 
-// Danilo MenuVSL fixed scale uses GTA space ~1080x580 (see FixPositionX/Y).
-// Touch cache is screen pixels — convert with the inverse of FixPosition.
 static const float GTA_W = 1080.0f;
 static const float GTA_H = 580.0f;
 
-static void GetTouchFixed(float& outX, float& outY) {
-    float rawX = Input::GetTouchX();
-    float rawY = Input::GetTouchY();
+static void GetScreenSize(int& sw, int& sh) {
     extern int (*ScreenGetWidth)();
     extern int (*ScreenGetHeight)();
-    int sw = ScreenGetWidth ? ScreenGetWidth() : 0;
-    int sh = ScreenGetHeight ? ScreenGetHeight() : 0;
+    sw = ScreenGetWidth ? ScreenGetWidth() : 0;
+    sh = ScreenGetHeight ? ScreenGetHeight() : 0;
+}
+
+static void FixedToScreen(float& x, float& y) {
+    int sw, sh; GetScreenSize(sw, sh);
     if (sw > 0 && sh > 0) {
-        outX = rawX * (GTA_W / (float)sw);
-        outY = rawY * (GTA_H / (float)sh);
-        return;
+        x = x * ((float)sw / GTA_W);
+        y = y * ((float)sh / GTA_H);
     }
-    if (rawX <= GTA_W + 40.0f && rawY <= GTA_H + 40.0f) {
-        outX = rawX; outY = rawY; return;
+}
+
+static void ScreenToFixed(float& x, float& y) {
+    int sw, sh; GetScreenSize(sw, sh);
+    if (sw > 0 && sh > 0) {
+        x = x * (GTA_W / (float)sw);
+        y = y * (GTA_H / (float)sh);
     }
-    outX = rawX; outY = rawY;
+}
+
+static bool TouchInFixedRect(float rawX, float rawY, float fx, float fy, float fw, float fh, float pad = 12.0f) {
+    float x1 = fx, y1 = fy, x2 = fx + fw, y2 = fy + fh;
+    FixedToScreen(x1, y1);
+    FixedToScreen(x2, y2);
+    if (x2 < x1) { float t = x1; x1 = x2; x2 = t; }
+    if (y2 < y1) { float t = y1; y1 = y2; y2 = t; }
+    return rawX >= (x1 - pad) && rawX <= (x2 + pad) && rawY >= (y1 - pad) && rawY <= (y2 + pad);
+}
+
+static void GetTouchRaw(float& outX, float& outY) {
+    outX = Input::GetTouchX();
+    outY = Input::GetTouchY();
 }
 
 static void DrawFrame() {
@@ -154,7 +171,6 @@ static void DrawMenuItem(float& y, bool alt, const char* title, const char* sub,
     mv->DrawRect(CVector2D(rx, y), CVector2D(rw, rh), bg);
     mv->DrawRect(CVector2D(rx, y), CVector2D(4.0f, rh), locked ? COL_LOCKED : COL_GOLD);
     mv->DrawString(title, CVector2D(rx + 12, y + 6), locked ? COL_LOCKED : COL_WHITE, ALIGN_LEFT);
-    // Smaller font for subtitles (Danilo SetFontScale)
     mv->SetFontScale(1.15f, 1.55f);
     if (locked) {
         std::string s = std::string("~y~[LOCK] ") + (lockRank ? lockRank : "higher rank");
@@ -380,7 +396,7 @@ void CustomUI::Init() {
         g_PX = px; g_PY = py; g_PW = pw; g_PH = ph;
         ClampPanel();
     }
-    Log::Info("CustomUI::Init — panel pos loaded, touch scale 1080x580");
+    Log::Info("CustomUI::Init — SAADOX-safe touch (screen-space hits)");
 }
 
 static void* LoadTexSafe(IMenuVSL* mv, const std::string& path, const char* name) {
@@ -404,33 +420,66 @@ void CustomUI::TryLoadExtraTextures() {
 }
 
 void CustomUI::Update(int dt) {
-    if (!Menu::m_Visible) return; if (!MV()) return;
+    if (!Menu::m_Visible) return;
     extern bool* userPaused; extern bool* codePaused;
     if ((userPaused && *userPaused) || (codePaused && *codePaused)) return;
     if (!g_ExtraTried) { g_ExtraTexDelay -= dt; if (g_ExtraTexDelay <= 0) TryLoadExtraTextures(); }
-    float tx, ty; GetTouchFixed(tx, ty); bool down = Input::IsTouchDown();
-    bool inHeader = PointIn(tx, ty, g_PX, g_PY, g_PW, 64.0f);
-    bool inGrip = PointIn(tx, ty, g_PX + g_PW - 36.0f, g_PY + g_PH - 36.0f, 36.0f, 36.0f);
+
+    float rawX, rawY;
+    GetTouchRaw(rawX, rawY);
+    bool down = Input::IsTouchDown();
+
+    float fx = rawX, fy = rawY;
+    ScreenToFixed(fx, fy);
+
+    bool inHeader = TouchInFixedRect(rawX, rawY, g_PX, g_PY, g_PW, 64.0f, 16.0f);
+    bool inGrip = TouchInFixedRect(rawX, rawY, g_PX + g_PW - 40.0f, g_PY + g_PH - 40.0f, 44.0f, 44.0f, 16.0f);
+
     if (down && !g_Pressing) {
-        g_Pressing = true; g_PressX = tx; g_PressY = ty; g_TouchConsumed = false;
-        if (inGrip) { g_PanelResizing = true; g_ResizeStartW = g_PW; g_ResizeStartH = g_PH; g_ResizeStartTX = tx; g_ResizeStartTY = ty; g_TouchConsumed = true; }
-        else if (inHeader) { g_PanelDragging = true; g_PanelDragOffX = tx - g_PX; g_PanelDragOffY = ty - g_PY; g_TouchConsumed = true; }
+        g_Pressing = true;
+        g_PressX = fx; g_PressY = fy;
+        g_TouchConsumed = false;
+        if (inGrip) {
+            g_PanelResizing = true;
+            g_ResizeStartW = g_PW; g_ResizeStartH = g_PH;
+            g_ResizeStartTX = fx; g_ResizeStartTY = fy;
+            g_TouchConsumed = true;
+        } else if (inHeader) {
+            g_PanelDragging = true;
+            g_PanelDragOffX = fx - g_PX;
+            g_PanelDragOffY = fy - g_PY;
+            g_TouchConsumed = true;
+        }
     }
     if (down && g_Pressing) {
-        if (g_PanelResizing) { g_PW = g_ResizeStartW + (tx - g_ResizeStartTX); g_PH = g_ResizeStartH + (ty - g_ResizeStartTY); ClampPanel(); g_TouchConsumed = true; }
-        else if (g_PanelDragging) { g_PX = tx - g_PanelDragOffX; g_PY = ty - g_PanelDragOffY; ClampPanel(); g_TouchConsumed = true; }
+        if (g_PanelResizing) {
+            g_PW = g_ResizeStartW + (fx - g_ResizeStartTX);
+            g_PH = g_ResizeStartH + (fy - g_ResizeStartTY);
+            ClampPanel();
+            g_TouchConsumed = true;
+        } else if (g_PanelDragging) {
+            g_PX = fx - g_PanelDragOffX;
+            g_PY = fy - g_PanelDragOffY;
+            ClampPanel();
+            g_TouchConsumed = true;
+        }
     }
     if (!down && g_Pressing) {
         bool wasDragOrResize = g_PanelDragging || g_PanelResizing;
-        if (wasDragOrResize) {
+        if (wasDragOrResize)
             SSConfig::SetPanelPos(g_PX, g_PY, g_PW, g_PH);
-        }
-        g_PanelDragging = false; g_PanelResizing = false; g_Pressing = false;
+        g_PanelDragging = false;
+        g_PanelResizing = false;
+        g_Pressing = false;
         if (!wasDragOrResize) {
-            float dx = tx - g_PressX, dy = ty - g_PressY;
-            if (dx * dx + dy * dy < 36 * 36) {
-                for (auto it = g_Hits.rbegin(); it != g_Hits.rend(); ++it)
-                    if (PointIn(tx, ty, it->x, it->y, it->w, it->h)) { if (it->onClick) it->onClick(); break; }
+            float dx = fx - g_PressX, dy = fy - g_PressY;
+            if (dx * dx + dy * dy < 80.0f * 80.0f) {
+                for (auto it = g_Hits.rbegin(); it != g_Hits.rend(); ++it) {
+                    if (TouchInFixedRect(rawX, rawY, it->x, it->y, it->w, it->h, 14.0f)) {
+                        if (it->onClick) it->onClick();
+                        break;
+                    }
+                }
             }
         }
     }
