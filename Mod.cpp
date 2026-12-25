@@ -126,7 +126,7 @@ void Mod::Draw()
     SecretServiceHQ::Draw();
     Menu::Draw();
 
-    // Draw UI from OUR PreRenderEnd so SAADOX cannot kill MenuVSL AddOnRender.
+    // Mod::Draw is invoked by MenuVSL AddOnRender after its own PreRenderEnd hook.
     Branding::DrawHQWorldLogo();
     CustomUI::Draw();
     Branding::DrawFloatingLogo();
