@@ -14,6 +14,7 @@ LOCAL_SRC_FILES  := main.cpp \
                     Utils/Config.cpp \
                     Utils/CleoFunctions.cpp \
                     Utils/Branding.cpp \
+                    Utils/RankAccess.cpp \
                     include/mod/logger.cpp \
                     include/mod/config.cpp
 
