@@ -109,7 +109,6 @@ void SecretServiceHQ::Update(int dt)
 
         if (m_RecruitState == RecruitState::WaitingChoice)
         {
-            // Left marker — close menu if open, mark declined
             DeclineRecruitment();
         }
         else if (m_RecruitState == RecruitState::Declined)
@@ -136,8 +135,10 @@ void SecretServiceHQ::CreateMarker()
 
     if (m_MarkerHandle == 0)
     {
+        // color 5 = yellow/gold-ish on many SA builds; display 3 = both map + radar
+        // True custom logo on radar needs TXD replace (see assets README)
         int h = CleoFunctions::CREATE_MARKER_AT(
-            m_HQPosition.x, m_HQPosition.y, m_HQPosition.z, 0, 3);
+            m_HQPosition.x, m_HQPosition.y, m_HQPosition.z, 5, 3);
         Log::Info("HQ blip handle (raw): " + std::to_string(h));
         if (h != 0)
             m_MarkerHandle = h;
@@ -269,9 +270,8 @@ void SecretServiceHQ::OpenRecruitmentPrompt()
     s_PromptRepeatTimer = 0;
     s_WidgetCooldown = 0;
 
-    // Full elegant MenuVSL window if available; else GXT only
     if (Branding::HasMenuVSL())
-        Menu::OpenRecruitment();
+        Menu::OpenRecruitment(); // window only — no extra GXT (avoids overlap)
     else
     {
         CleoFunctions::SHOW_TEXT_BOX("SS_WEL");
