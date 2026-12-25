@@ -40,7 +40,7 @@ void Mod::CleoInit()
     SecretServiceHQ::CreateMarker();
 
     CleoFunctions::SHOW_TEXT_BOX("SS_RDY");
-    Log::Info("SECRET SERVICE ready — go to LS City Hall red marker to apply.");
+    Log::Info("SECRET SERVICE ready — go to LS City Hall marker, or tap the SS logo.");
 
     Log::Info("Mod::CleoInit() complete");
 }
@@ -58,6 +58,7 @@ void Mod::Update(int dt)
     }
 
     Input::Update(dt);
+    Branding::Update(dt);
     SecretServiceHQ::Update(dt);
     Menu::Update(dt);
 
@@ -72,14 +73,11 @@ void Mod::Update(int dt)
 
     bool openMenu = false;
 
-    if (Menu::m_State == MenuState::Closed && Input::WasTouchJustReleased())
-    {
-        float tx = Input::GetTouchX();
-        float ty = Input::GetTouchY();
-        if (tx < 120.0f && ty < 120.0f)
-            openMenu = true;
-    }
+    // Primary: tap the floating Secret Service logo
+    if (Branding::WasLogoTapped())
+        openMenu = true;
 
+    // Secondary: phone widget still works
     if (Menu::m_State == MenuState::Closed && CleoFunctions::IS_WIDGET_PRESSED(37))
     {
         static int s_WidgetCooldown = 0;
@@ -103,7 +101,7 @@ void Mod::Draw()
     if (!m_HasCleoInitialized) return;
 
     SecretServiceHQ::Draw();
-    // When MenuVSL is present it draws windows itself; Menu::Draw is empty
+    // MenuVSL draws windows + floating logo via AddOnRender
     Menu::Draw();
 }
 
@@ -129,6 +127,6 @@ void Mod::JoinAgency()
 
 void Mod::ShowCredits()
 {
-    Menu::ShowNotification("SECRET SERVICE v0.2.0 by Progress");
+    Menu::ShowNotification("SECRET SERVICE v0.2.1 by Progress");
     CleoFunctions::SHOW_TEXT_BOX("SS_RDY");
 }
