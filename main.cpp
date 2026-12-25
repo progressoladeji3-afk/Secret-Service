@@ -1,6 +1,6 @@
 // SECRET SERVICE - GTA SA Android
-// Native C++17 AML mod — menu rects via CSprite2d; text via CLEO GXT (CFont disabled).
-// HQ visual = duty pickup (model 1247 star / ModPolicia style)
+// MenuVSL windows + logo + world text (Danilo style)
+// HQ visual = duty pickup (model 1247 star)
 
 #include <mod/amlmod.h>
 #include <mod/logger.h>
@@ -23,12 +23,12 @@ cleo_ifs_t* cleo = NULL;
 #include "isautils.h"
 ISAUtils* sautils = NULL;
 
-struct CVector2D { float x, y; };
+struct CVector2D_Touch { float x, y; };
 class CCamera;
 
-MYMODCFG(net.progress.secretservice, SecretService, 0.1.6, Progress)
+MYMODCFG(net.progress.secretservice, SecretService, 0.2.0, Progress)
 
-CVector2D *m_vecCachedPos = nullptr;
+CVector2D_Touch *m_vecCachedPos = nullptr;
 bool *CTouchInterface_m_bTouchDown = nullptr;
 uintptr_t* pVehiclePool = nullptr;
 uintptr_t* pPedPool = nullptr;
@@ -45,7 +45,7 @@ bool* userPaused = nullptr;
 bool* codePaused = nullptr;
 int nGameLoaded = -1;
 
-extern void* g_menuVSL;
+void* g_menuVSL = nullptr;
 
 DECL_HOOK(void*, UpdateGameLogic, uintptr_t a1)
 {
@@ -54,7 +54,6 @@ DECL_HOOK(void*, UpdateGameLogic, uintptr_t a1)
     return UpdateGameLogic(a1);
 }
 
-// Draw after game 2D pass (same slot MenuVSL uses)
 DECL_HOOK(void, PreRenderEnd, void* self)
 {
     PreRenderEnd(self);
@@ -113,6 +112,9 @@ extern "C" void OnModLoad()
     if (!sautils)
         Log::Error("SAUtils not found! HQ markers / duty pickup / player position will not work.");
 
+    if (!g_menuVSL)
+        Log::Error("MenuVSL not found! Install MenuVSL for elegant menu, logo, and windows.");
+
     std::string cleoVersion = CheckModVersion(
         { "net.rusjj.cleolib", "net.rusjj.cleomod" },
         { "2.0.1", "2.0.1.1", "2.0.1.2", "2.0.1.3", "2.0.1.4", "2.0.1.5", "2.0.1.10" }
@@ -124,12 +126,11 @@ extern "C" void OnModLoad()
     );
 
     Log::Info("----------------------------");
-    Log::Info("SECRET SERVICE v0.1.6");
+    Log::Info("SECRET SERVICE v0.2.0");
     Log::Info("CLEO version: " + cleoVersion);
     Log::Info("AML version: " + amlVersion);
     Log::Info("SAUtils: " + std::string(sautils ? "yes" : "NO"));
-    Log::Info("Menu: rects via CSprite2d; text via GXT (CFont off — crash fix)");
-    Log::Info("MenuVSL: " + std::string(g_menuVSL ? "present" : "not installed"));
+    Log::Info("MenuVSL: " + std::string(g_menuVSL ? "YES — elegant windows + logo" : "MISSING — install MenuVSL"));
     Log::Info("HQ visual: duty pickup 1247 star");
     Log::Info("----------------------------");
 
@@ -149,8 +150,6 @@ extern "C" void OnModLoad()
     }
 
     SET_TO(m_vecCachedPos, aml->GetSym(hGTASA, "_ZN15CTouchInterface14m_vecCachedPosE"));
-
-    // Try both mangled lengths seen in the wild (11 = correct length of m_bTouchDown)
     SET_TO(CTouchInterface_m_bTouchDown, aml->GetSym(hGTASA, "_ZN15CTouchInterface11m_bTouchDownE"));
     if (!CTouchInterface_m_bTouchDown)
         SET_TO(CTouchInterface_m_bTouchDown, aml->GetSym(hGTASA, "_ZN15CTouchInterface12m_bTouchDownE"));
@@ -167,11 +166,11 @@ extern "C" void OnModLoad()
     if (!m_vecCachedPos)
         Log::Error("m_vecCachedPos not resolved");
     if (!CTouchInterface_m_bTouchDown)
-        Log::Error("CTouchInterface_m_bTouchDown not resolved - use phone widget; top-left tap may not work");
+        Log::Error("CTouchInterface_m_bTouchDown not resolved");
     else
         Log::Info("Touch down pointer resolved");
 
-    Draw::Init();
+    Draw::Init(); // optional rects only; MenuVSL handles real UI
 
     HOOKPLT(UpdateGameLogic, gameAddr + 0x66FE58);
     HOOKPLT(PreRenderEnd, gameAddr + 0x674188);
@@ -184,5 +183,9 @@ extern "C" void OnModLoad()
     Mod::Init();
     Branding::Init();
 
-    Log::Info("Load() END - SECRET SERVICE ready (0.1.6 crash fix)");
+    Log::Info("Load() END - SECRET SERVICE v0.2.0 ready");
+    if (g_menuVSL)
+        Log::Info("Go to LS City Hall red marker — MenuVSL recruitment window will open.");
+    else
+        Log::Info("Install MenuVSL, then retest for elegant menu.");
 }
