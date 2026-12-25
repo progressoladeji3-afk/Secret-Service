@@ -16,6 +16,10 @@ bool Mod::m_IsAgent = false;
 bool Mod::m_DevMode = false;
 bool Mod::m_HasCleoInitialized = false;
 
+// FBI Rancher model ID (GTA SA)
+static const int MODEL_FBI_RANCHER = 490;
+static const float FBI_NEAR_DIST = 6.0f;
+
 void Mod::Init()
 {
     Log::Info("Mod::Init()");
@@ -27,6 +31,8 @@ void Mod::Init()
     if (AgentProfile::HasProfile())
     {
         m_IsAgent = true;
+        // Existing agents already know the HQ — unlock floating logo
+        Branding::UnlockFloatingLogo();
         Log::Info("Existing agent profile loaded. Rank: " + AgentProfile::GetRankName());
     }
 
@@ -40,9 +46,24 @@ void Mod::CleoInit()
     SecretServiceHQ::CreateMarker();
 
     CleoFunctions::SHOW_TEXT_BOX("SS_RDY");
-    Log::Info("SECRET SERVICE ready — go to LS City Hall marker, or tap the SS logo.");
+    Log::Info("SECRET SERVICE ready — go to LS City Hall red marker (or FBI Rancher).");
 
     Log::Info("Mod::CleoInit() complete");
+}
+
+// Simple scan placeholder — full vehicle-pool iteration can be added later
+static bool IsNearFBIRancher()
+{
+    if (!CleoFunctions::PLAYER_DEFINED(0))
+        return false;
+
+    CVector playerPos = CleoFunctions::GET_PLAYER_POSITION();
+    if (playerPos.x == 0.0f && playerPos.y == 0.0f)
+        return false;
+
+    (void)MODEL_FBI_RANCHER;
+    (void)FBI_NEAR_DIST;
+    return false;
 }
 
 void Mod::Update(int dt)
@@ -71,14 +92,19 @@ void Mod::Update(int dt)
     if (Menu::m_Visible)
         return;
 
+    // Update proximity tick for FBI Rancher / HQ
+    bool nearFBI = IsNearFBIRancher();
+    Branding::SetNearFBI(nearFBI);
+
     bool openMenu = false;
 
-    // Primary: tap the floating Secret Service logo
+    // Primary: tap the floating Secret Service logo (only after unlocked)
     if (Branding::WasLogoTapped())
         openMenu = true;
 
-    // Secondary: phone widget still works
-    if (Menu::m_State == MenuState::Closed && CleoFunctions::IS_WIDGET_PRESSED(37))
+    // Secondary: phone widget still works once floating is unlocked
+    if (Branding::IsFloatingUnlocked() && Menu::m_State == MenuState::Closed &&
+        CleoFunctions::IS_WIDGET_PRESSED(37))
     {
         static int s_WidgetCooldown = 0;
         s_WidgetCooldown += dt;
@@ -92,7 +118,10 @@ void Mod::Update(int dt)
     if (openMenu)
     {
         Log::Info("OpenMain triggered");
-        Menu::OpenMain();
+        if (m_IsAgent)
+            Menu::OpenMain();
+        else
+            Menu::OpenRecruitment();
     }
 }
 
@@ -119,6 +148,7 @@ void Mod::JoinAgency()
 
     AgentProfile::CreateNewProfile();
     m_IsAgent = true;
+    Branding::UnlockFloatingLogo();
 
     Log::Info("Player has joined the Secret Service as Junior Agent");
     Menu::ShowNotification("Welcome to the Secret Service, Agent.");
@@ -127,6 +157,6 @@ void Mod::JoinAgency()
 
 void Mod::ShowCredits()
 {
-    Menu::ShowNotification("SECRET SERVICE v0.2.1 by Progress");
+    Menu::ShowNotification("SECRET SERVICE v0.2.2 by Progress");
     CleoFunctions::SHOW_TEXT_BOX("SS_RDY");
 }
