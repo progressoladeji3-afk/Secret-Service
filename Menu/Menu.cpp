@@ -30,18 +30,11 @@ void Menu::Update(int dt)
         if (m_NotificationTimer <= 0)
             m_NotificationText.clear();
     }
-
-    // If window was closed by user (back / X), sync state
-    if (g_ActiveWindow && m_Visible)
-    {
-        // GetIsActive returns false after SetToBeRemoved processed
-        // Some builds keep pointer; we clear on button callbacks
-    }
 }
 
 void Menu::Draw()
 {
-    // Windows are drawn by MenuVSL itself — nothing here
+    // MenuVSL draws its own windows
 }
 
 void Menu::CloseActiveWindow()
@@ -85,8 +78,8 @@ void Menu::OpenRecruitment()
 
     IWindow* win = mv->AddWindow();
     g_ActiveWindow = win;
-    m_State = MenuState::Recruitment;
-    m_Visible = true;
+    Menu::m_State = MenuState::Recruitment;
+    Menu::m_Visible = true;
 
     win->m_Title = "SECRET SERVICE";
     win->m_Width = 420.0f;
@@ -104,8 +97,8 @@ void Menu::OpenRecruitment()
         CleoFunctions::SHOW_TEXT_BOX("SS_YES");
         win->SetToBeRemoved();
         g_ActiveWindow = nullptr;
-        m_Visible = false;
-        m_State = MenuState::Closed;
+        Menu::m_Visible = false;
+        Menu::m_State = MenuState::Closed;
     };
 
     auto* decline = win->AddButton("~r~X Decline", CRGBA(200, 80, 80));
@@ -113,8 +106,8 @@ void Menu::OpenRecruitment()
         CleoFunctions::SHOW_TEXT_BOX("SS_NO");
         win->SetToBeRemoved();
         g_ActiveWindow = nullptr;
-        m_Visible = false;
-        m_State = MenuState::Closed;
+        Menu::m_Visible = false;
+        Menu::m_State = MenuState::Closed;
     };
 
     Log::Info("Menu::OpenRecruitment (MenuVSL window)");
@@ -135,8 +128,8 @@ void Menu::OpenMain()
 
     IWindow* win = mv->AddWindow();
     g_ActiveWindow = win;
-    m_State = MenuState::Main;
-    m_Visible = true;
+    Menu::m_State = MenuState::Main;
+    Menu::m_Visible = true;
 
     win->m_Title = "SECRET SERVICE";
     win->m_Width = 420.0f;
@@ -152,15 +145,14 @@ void Menu::OpenMain()
             Mod::JoinAgency();
             win->SetToBeRemoved();
             g_ActiveWindow = nullptr;
-            m_Visible = false;
-            m_State = MenuState::Closed;
+            Menu::m_Visible = false;
+            Menu::m_State = MenuState::Closed;
             Menu::OpenMain();
         };
     }
     else
     {
-        std::string rankLine = "~y~Rank: ~w~" + AgentProfile::GetRankName();
-        win->AddText(rankLine, CRGBA(255, 255, 255));
+        win->AddText("~y~Rank: ~w~" + AgentProfile::GetRankName(), CRGBA(255, 255, 255));
 
         std::string dutyLabel = Mod::m_Enabled
             ? "~r~> Go OFF duty"
@@ -170,8 +162,8 @@ void Menu::OpenMain()
             Mod::ToggleDuty(!Mod::m_Enabled);
             win->SetToBeRemoved();
             g_ActiveWindow = nullptr;
-            m_Visible = false;
-            m_State = MenuState::Closed;
+            Menu::m_Visible = false;
+            Menu::m_State = MenuState::Closed;
             Menu::OpenMain();
         };
 
@@ -190,8 +182,8 @@ void Menu::OpenMain()
     closeBtn->onClick = [win]() {
         win->SetToBeRemoved();
         g_ActiveWindow = nullptr;
-        m_Visible = false;
-        m_State = MenuState::Closed;
+        Menu::m_Visible = false;
+        Menu::m_State = MenuState::Closed;
     };
 
     Log::Info("Menu::OpenMain (MenuVSL window)");
@@ -206,8 +198,8 @@ void Menu::OpenCareer()
 
     IWindow* win = mv->AddWindow();
     g_ActiveWindow = win;
-    m_State = MenuState::Career;
-    m_Visible = true;
+    Menu::m_State = MenuState::Career;
+    Menu::m_Visible = true;
 
     win->m_Title = "CAREER PROFILE";
     win->m_Width = 420.0f;
