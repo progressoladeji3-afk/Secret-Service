@@ -2,7 +2,7 @@ name: Build Secret Service Mod
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "fix/saadox-menvsl-callback-integration" ]
   workflow_dispatch:
 
 jobs:
