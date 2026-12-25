@@ -41,7 +41,7 @@ static const float TAP_SLOP = 16.0f;
 
 static const float LOGO_MIN = 2.0f;
 static const float LOGO_MAX_X = 2400.0f;
-// Match MenuVSL fixed-scale conversion (Danilo FixPosition inverse)
+
 static void TouchToFixed(float& x, float& y)
 {
     extern int (*ScreenGetWidth)();
@@ -55,8 +55,6 @@ static void TouchToFixed(float& x, float& y)
     }
 }
 
-
-// Only show floating logo after the player has visited HQ (or closed a menu once)
 static bool g_FloatingUnlocked = false;
 
 bool Branding::HasMenuVSL()
@@ -95,8 +93,9 @@ bool Branding::IsFloatingUnlocked()
 
 static bool PointInLogo(float x, float y)
 {
-    return x >= g_LogoX && x <= g_LogoX + LOGO_SIZE
-        && y >= g_LogoY && y <= g_LogoY + LOGO_SIZE;
+    const float pad = 12.0f;
+    return x >= (g_LogoX - pad) && x <= (g_LogoX + LOGO_SIZE + pad)
+        && y >= (g_LogoY - pad) && y <= (g_LogoY + LOGO_SIZE + pad);
 }
 
 static bool IsGamePaused()
@@ -155,12 +154,10 @@ void Branding::Init()
 
     CustomUI::Init();
 
-    menuVSL->AddOnRender([]() {
-        Branding::DrawHQWorldLogo();
-        CustomUI::Draw();
-        Branding::DrawFloatingLogo();
-        Branding::DrawProximityTick();
-    });
+    // Do NOT rely on MenuVSL AddOnRender — SAADOX and other graphics mods
+    // often break it. Drawing is done from Mod::Draw (PreRenderEnd) instead.
+    // MenuVSL is still used only as a DrawRect/DrawString API when available.
+    Log::Info("Branding: UI draw path = Mod::Draw (SAADOX-safe)");
 }
 
 void Branding::Update(int dt)
@@ -318,7 +315,6 @@ void Branding::DrawProximityTick()
     if (!menuVSL || !Mod::m_HasCleoInitialized) return;
     if (Menu::m_Visible) return;
     if (IsGamePaused()) return;
-    // Already signed up — never show the green recruitment tick
     if (Mod::m_IsAgent) return;
     if (!g_NearFBI && !SecretServiceHQ::m_PlayerNearHQ) return;
 
