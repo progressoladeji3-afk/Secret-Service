@@ -15,9 +15,13 @@ public:
 
     static void DrawHQWorldLogo();
     static void DrawFloatingLogo();
+    static void DrawProximityTick();
     static void TryLoadLogo();
 
     static bool WasLogoTapped();
+    static void UnlockFloatingLogo();
+    static bool IsFloatingUnlocked();
+    static void SetNearFBI(bool near);
 
     // For CustomUI header badge (may be null if not loaded)
     static CSprite2d* GetLogoSprite();
