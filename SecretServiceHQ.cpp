@@ -12,13 +12,14 @@ Vec3 SecretServiceHQ::m_HQPosition = { 1481.0f, -1771.0f, 18.8f };
 int SecretServiceHQ::m_MarkerHandle = 0;
 int SecretServiceHQ::m_SphereHandle = 0;
 int SecretServiceHQ::m_DutyPickup = 0;
-int SecretServiceHQ::m_PickupModelId = 1210; // same as ModPolicia duty pickup
+// 1247 = bribegold — vanilla 3D STAR pickup (same size class as 1210 briefcase)
+// Texture-only TXD replace = USSS logo on a star shape. Keeps float+spin.
+int SecretServiceHQ::m_PickupModelId = 1247;
 bool SecretServiceHQ::m_PlayerNearHQ = false;
 bool SecretServiceHQ::m_RecruitmentOpen = false;
 RecruitState SecretServiceHQ::m_RecruitState = RecruitState::None;
 
-// Pickup sits slightly BELOW sphere center so the game's natural float
-// places it in the middle of the red marker (not hovering high above).
+// Spawn slightly below sphere center so the floating pickup sits IN the marker middle
 static const float PICKUP_Z_OFFSET = -0.95f;
 
 static int s_NearTimer = 0;
@@ -40,9 +41,17 @@ void SecretServiceHQ::Init()
     m_RecruitmentOpen = false;
     s_PickupModelRequested = false;
 
-    m_PickupModelId = 1210;
-    Log::Info("HQ duty pickup model ID: " + std::to_string(m_PickupModelId) +
-              " (ModPolicia duty style, Z offset " + std::to_string(PICKUP_Z_OFFSET) + ")");
+    // Prefer settings override if present, else star 1247
+    int fromCfg = SSConfig::GetLogoModelId();
+    // GetLogoModelId default was 1226 (bollard). Treat 1226 as "use star default".
+    if (fromCfg > 0 && fromCfg != 1226)
+        m_PickupModelId = fromCfg;
+    else
+        m_PickupModelId = 1247;
+
+    Log::Info("HQ pickup model ID: " + std::to_string(m_PickupModelId) +
+              " (1247=star bribegold; replace TXD for USSS logo) Z offset=" +
+              std::to_string(PICKUP_Z_OFFSET));
 }
 
 bool SecretServiceHQ::IsWaitingForRecruitChoice()
@@ -163,8 +172,6 @@ void SecretServiceHQ::CreateMarker()
               "  blip=" + std::to_string(m_MarkerHandle));
 }
 
-// Danilo ModPolicia duty style — type 6 pickup floats + spins
-// Spawn Z is lowered so the visual sits in the MIDDLE of the red sphere
 void SecretServiceHQ::UpdateDutyPickup(int dt)
 {
     if (!CleoFunctions::PLAYER_DEFINED(0))
@@ -191,7 +198,7 @@ void SecretServiceHQ::UpdateDutyPickup(int dt)
                 CleoFunctions::REQUEST_MODEL(m_PickupModelId);
                 s_PickupModelRequested = true;
                 s_PickupRequestTimer = 0;
-                Log::Info("REQUEST_MODEL duty pickup " + std::to_string(m_PickupModelId));
+                Log::Info("REQUEST_MODEL HQ pickup " + std::to_string(m_PickupModelId));
             }
 
             s_PickupRequestTimer += dt;
@@ -200,18 +207,16 @@ void SecretServiceHQ::UpdateDutyPickup(int dt)
                 s_PickupRequestTimer = 0;
                 if (CleoFunctions::MODEL_AVAILABLE(m_PickupModelId))
                 {
-                    // Lower Z so pickup sits inside marker center, not above it
                     float px = m_HQPosition.x;
                     float py = m_HQPosition.y;
                     float pz = m_HQPosition.z + PICKUP_Z_OFFSET;
 
                     m_DutyPickup = CleoFunctions::CREATE_PICKUP(
                         m_PickupModelId, 6, px, py, pz);
-                    Log::Info("HQ duty pickup at (" +
-                              std::to_string(px) + ", " +
-                              std::to_string(py) + ", " +
-                              std::to_string(pz) + ") handle=" +
-                              std::to_string(m_DutyPickup));
+                    Log::Info("HQ pickup created model=" + std::to_string(m_PickupModelId) +
+                              " at (" + std::to_string(px) + ", " +
+                              std::to_string(py) + ", " + std::to_string(pz) +
+                              ") handle=" + std::to_string(m_DutyPickup));
                     if (m_DutyPickup != 0)
                         CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(m_PickupModelId);
                     else
@@ -234,7 +239,7 @@ void SecretServiceHQ::UpdateDutyPickup(int dt)
             CleoFunctions::DESTROY_PICKUP(m_DutyPickup);
             m_DutyPickup = 0;
             s_PickupModelRequested = false;
-            Log::Info("HQ duty pickup destroyed (player far)");
+            Log::Info("HQ pickup destroyed (player far)");
         }
     }
 }
