@@ -13,7 +13,17 @@ static DEFOPCODE(03BC, CREATE_SPHERE, ffffv);
 static DEFOPCODE(03BD, DESTROY_SPHERE, i);
 static DEFOPCODE(0167, CREATE_MARKER_AT, fffiiv);
 static DEFOPCODE(0164, DISABLE_MARKER, i);
-static DEFOPCODE(0A51, IS_WIDGET_PRESSED, i); // same as Danilo
+static DEFOPCODE(0A51, IS_WIDGET_PRESSED, i);
+
+// Models / objects
+static DEFOPCODE(0247, REQUEST_MODEL, i);
+static DEFOPCODE(0248, HAS_MODEL_LOADED, i);
+static DEFOPCODE(0249, MARK_MODEL_AS_NO_LONGER_NEEDED, i);
+static DEFOPCODE(0107, CREATE_OBJECT, ifffv);
+static DEFOPCODE(0108, DELETE_OBJECT, i);
+static DEFOPCODE(0177, SET_OBJECT_HEADING, if);
+static DEFOPCODE(01BC, SET_OBJECT_COORDINATES, ifff);
+static DEFOPCODE(04D9, FREEZE_OBJECT_POSITION, ib);
 
 bool CleoFunctions::PLAYER_DEFINED(int playerId)
 {
@@ -101,4 +111,54 @@ bool CleoFunctions::IS_WIDGET_PRESSED(int widgetId)
 {
     if (!sautils) return false;
     return sautils->ScriptCommand(&scm_IS_WIDGET_PRESSED, widgetId);
+}
+
+void CleoFunctions::REQUEST_MODEL(int modelId)
+{
+    if (!sautils || modelId <= 0) return;
+    sautils->ScriptCommand(&scm_REQUEST_MODEL, modelId);
+}
+
+bool CleoFunctions::HAS_MODEL_LOADED(int modelId)
+{
+    if (!sautils || modelId <= 0) return false;
+    return sautils->ScriptCommand(&scm_HAS_MODEL_LOADED, modelId);
+}
+
+void CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(int modelId)
+{
+    if (!sautils || modelId <= 0) return;
+    sautils->ScriptCommand(&scm_MARK_MODEL_AS_NO_LONGER_NEEDED, modelId);
+}
+
+int CleoFunctions::CREATE_OBJECT(int modelId, float x, float y, float z)
+{
+    if (!sautils || modelId <= 0) return 0;
+    int handle = 0;
+    sautils->ScriptCommand(&scm_CREATE_OBJECT, modelId, x, y, z, &handle);
+    return handle;
+}
+
+void CleoFunctions::DELETE_OBJECT(int objectHandle)
+{
+    if (!sautils || objectHandle == 0) return;
+    sautils->ScriptCommand(&scm_DELETE_OBJECT, objectHandle);
+}
+
+void CleoFunctions::SET_OBJECT_HEADING(int objectHandle, float heading)
+{
+    if (!sautils || objectHandle == 0) return;
+    sautils->ScriptCommand(&scm_SET_OBJECT_HEADING, objectHandle, heading);
+}
+
+void CleoFunctions::SET_OBJECT_COORDINATES(int objectHandle, float x, float y, float z)
+{
+    if (!sautils || objectHandle == 0) return;
+    sautils->ScriptCommand(&scm_SET_OBJECT_COORDINATES, objectHandle, x, y, z);
+}
+
+void CleoFunctions::FREEZE_OBJECT_POSITION(int objectHandle, bool freeze)
+{
+    if (!sautils || objectHandle == 0) return;
+    sautils->ScriptCommand(&scm_FREEZE_OBJECT_POSITION, objectHandle, freeze ? 1 : 0);
 }

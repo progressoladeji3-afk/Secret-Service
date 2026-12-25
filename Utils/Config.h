@@ -2,7 +2,6 @@
 
 #include <string>
 
-// Named SSConfig to avoid collision with AML's mod/config.h (class Config)
 class SSConfig
 {
 public:
@@ -11,4 +10,8 @@ public:
     static void Save();
 
     static std::string GetConfigFolder();
+
+    // 3D HQ logo model ID (vanilla SA or custom installed DFF)
+    // Default 1226 = bollard (always exists). Set LogoModelId= in settings for custom seal.
+    static int GetLogoModelId();
 };

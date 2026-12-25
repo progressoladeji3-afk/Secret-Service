@@ -1,7 +1,7 @@
 #pragma once
 
 // Thin wrappers around CLEO opcodes (via SAUtils ScriptCommand)
-// Same style as Danilo's CleoFunctions (Mod Policia).
+// Same style as Danilo's CleoFunctions (Mod Policia) — no MenuVSL.
 
 struct CVector
 {
@@ -24,6 +24,15 @@ public:
     static int  CREATE_MARKER_AT(float x, float y, float z, int color, int display);
     static void DISABLE_MARKER(int blip);
 
-    // Widget fallback for menu when native touch symbol is missing (Danilo uses this)
     static bool IS_WIDGET_PRESSED(int widgetId);
+
+    // 3D world object (logo / prop at HQ)
+    static void REQUEST_MODEL(int modelId);
+    static bool HAS_MODEL_LOADED(int modelId);
+    static void MARK_MODEL_AS_NO_LONGER_NEEDED(int modelId);
+    static int  CREATE_OBJECT(int modelId, float x, float y, float z);
+    static void DELETE_OBJECT(int objectHandle);
+    static void SET_OBJECT_HEADING(int objectHandle, float heading);
+    static void SET_OBJECT_COORDINATES(int objectHandle, float x, float y, float z);
+    static void FREEZE_OBJECT_POSITION(int objectHandle, bool freeze);
 };

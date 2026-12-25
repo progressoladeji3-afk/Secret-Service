@@ -1,5 +1,6 @@
 // SECRET SERVICE - GTA SA Android
-// Native C++17 AML mod — Danilo1301 architecture + optional MenuVSL branding
+// Native C++17 AML mod — no MenuVSL required
+// 3D HQ logo = CLEO CREATE_OBJECT prop at City Hall
 
 #include <mod/amlmod.h>
 #include <mod/logger.h>
@@ -11,7 +12,6 @@
 
 #include "Utils/Log.h"
 #include "Utils/Config.h"
-#include "Utils/Branding.h"
 #include "Mod.h"
 #include "opcodes.h"
 
@@ -21,13 +21,10 @@ cleo_ifs_t* cleo = NULL;
 #include "isautils.h"
 ISAUtils* sautils = NULL;
 
-// Set by OnModLoad; Branding.cpp reads this
-extern void* g_menuVSL;
-
 struct CVector2D { float x, y; };
 class CCamera;
 
-MYMODCFG(net.progress.secretservice, SecretService, 0.1.1, Progress)
+MYMODCFG(net.progress.secretservice, SecretService, 0.1.2, Progress)
 
 CVector2D *m_vecCachedPos = nullptr;
 bool *CTouchInterface_m_bTouchDown = nullptr;
@@ -96,7 +93,6 @@ extern "C" void OnModLoad()
 
     cleo = (cleo_ifs_t*)GetInterface("CLEO");
     sautils = (ISAUtils*)GetInterface("SAUtils");
-    g_menuVSL = GetInterface("MenuVSL");
 
     if (!cleo)
     {
@@ -105,12 +101,7 @@ extern "C" void OnModLoad()
     }
 
     if (!sautils)
-        Log::Error("SAUtils not found! HQ markers and player position will not work.");
-
-    if (!g_menuVSL)
-        Log::Error("MenuVSL not found! Install libMenuVSL for 3D HQ logo + menu branding (same lib Danilo mods use).");
-    else
-        Log::Info("MenuVSL: yes");
+        Log::Error("SAUtils not found! HQ markers / 3D logo / player position will not work.");
 
     std::string cleoVersion = CheckModVersion(
         { "net.rusjj.cleolib", "net.rusjj.cleomod" },
@@ -123,11 +114,11 @@ extern "C" void OnModLoad()
     );
 
     Log::Info("----------------------------");
-    Log::Info("SECRET SERVICE v0.1.1");
+    Log::Info("SECRET SERVICE v0.1.2");
     Log::Info("CLEO version: " + cleoVersion);
     Log::Info("AML version: " + amlVersion);
     Log::Info("SAUtils: " + std::string(sautils ? "yes" : "NO"));
-    Log::Info("MenuVSL: " + std::string(g_menuVSL ? "yes" : "NO"));
+    Log::Info("MenuVSL: not used");
     Log::Info("----------------------------");
 
     void* hGTASA = dlopen("libGTASA.so", RTLD_LAZY);
@@ -170,9 +161,6 @@ extern "C" void OnModLoad()
     SSConfig::Load();
     Mod::Init();
 
-    // Bind MenuVSL branding after core init
-    Branding::Init();
-
     Log::Info("Load() END - SECRET SERVICE ready");
-    Log::Info("HQ: LS City Hall. MenuVSL required for 3D logo text.");
+    Log::Info("HQ: LS City Hall — 3D logo object + red marker. No MenuVSL.");
 }

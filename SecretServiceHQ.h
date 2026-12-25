@@ -9,8 +9,8 @@ struct Vec3
 
 enum class RecruitState
 {
-    None,           // not recruiting
-    WaitingChoice,  // prompt shown, waiting Accept or Decline
+    None,
+    WaitingChoice,
     Accepted,
     Declined
 };
@@ -22,6 +22,8 @@ public:
     static Vec3 m_HQPosition;
     static int m_MarkerHandle;
     static int m_SphereHandle;
+    static int m_LogoObject;       // 3D prop handle at HQ
+    static int m_LogoModelId;      // model ID (vanilla or custom DFF)
     static bool m_PlayerNearHQ;
     static bool m_RecruitmentOpen;
     static RecruitState m_RecruitState;
@@ -31,7 +33,9 @@ public:
     static void Draw();
 
     static void CreateMarker();
+    static void CreateLogoObject();
     static void RemoveMarker();
+    static void RemoveLogoObject();
     static bool IsPlayerNearHQ();
     static void OpenRecruitmentPrompt();
     static void AcceptRecruitment();

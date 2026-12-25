@@ -2,32 +2,64 @@
 #include "Log.h"
 
 #include <sys/stat.h>
+#include <fstream>
+#include <sstream>
 #include <mod/amlmod.h>
 
 static std::string g_ConfigFolder;
+static int g_LogoModelId = 1226;
 
 void SSConfig::MakePaths()
 {
     g_ConfigFolder = std::string(aml->GetConfigPath()) + "/SecretService";
-
-    // Create directory if it doesn't exist
     mkdir(g_ConfigFolder.c_str(), 0777);
-
     Log::Info("Config folder: " + g_ConfigFolder);
 }
 
 void SSConfig::Load()
 {
-    // Future: load settings.ini
     Log::Info("SSConfig::Load()");
+
+    // Simple key=value from settings.ini (optional)
+    std::string path = g_ConfigFolder + "/settings.ini";
+    std::ifstream f(path);
+    if (!f.is_open())
+    {
+        Log::Info("No settings.ini — using defaults (LogoModelId=1226)");
+        return;
+    }
+
+    std::string line;
+    while (std::getline(f, line))
+    {
+        if (line.empty() || line[0] == '#' || line[0] == ';') continue;
+        auto eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        std::string key = line.substr(0, eq);
+        std::string val = line.substr(eq + 1);
+        // trim
+        while (!key.empty() && (key.back() == ' ' || key.back() == '\t')) key.pop_back();
+        while (!val.empty() && (val.front() == ' ' || val.front() == '\t')) val.erase(val.begin());
+
+        if (key == "LogoModelId")
+        {
+            try { g_LogoModelId = std::stoi(val); }
+            catch (...) {}
+            Log::Info("LogoModelId from settings: " + std::to_string(g_LogoModelId));
+        }
+    }
 }
 
 void SSConfig::Save()
 {
-    // Future: save settings.ini
 }
 
 std::string SSConfig::GetConfigFolder()
 {
     return g_ConfigFolder;
+}
+
+int SSConfig::GetLogoModelId()
+{
+    return g_LogoModelId;
 }
