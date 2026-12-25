@@ -2,7 +2,7 @@ name: Build Secret Service Mod
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "test/menuvsl-native-window-input" ]
   workflow_dispatch:
 
 jobs:
