@@ -19,6 +19,7 @@ bool SecretServiceHQ::m_RecruitmentOpen = false;
 RecruitState SecretServiceHQ::m_RecruitState = RecruitState::None;
 
 static const float PICKUP_Z_OFFSET = -0.95f;
+static const float HQ_NEAR_DIST = 2.2f;
 
 static int s_NearTimer = 0;
 static int s_MarkerRetryTimer = 0;
@@ -46,7 +47,8 @@ void SecretServiceHQ::Init()
         m_PickupModelId = 1247;
 
     Log::Info("HQ pickup model ID: " + std::to_string(m_PickupModelId) +
-              " (1247=star) Z offset=" + std::to_string(PICKUP_Z_OFFSET));
+              " (1247=star) Z offset=" + std::to_string(PICKUP_Z_OFFSET) +
+              " nearDist=" + std::to_string(HQ_NEAR_DIST));
 }
 
 bool SecretServiceHQ::IsWaitingForRecruitChoice()
@@ -74,6 +76,9 @@ void SecretServiceHQ::Update(int dt)
 
     m_PlayerNearHQ = IsPlayerNearHQ();
 
+    if (m_PlayerNearHQ)
+        Branding::UnlockFloatingLogo();
+
     if (Mod::m_IsAgent)
     {
         if (!m_PlayerNearHQ)
@@ -88,12 +93,11 @@ void SecretServiceHQ::Update(int dt)
     {
         s_NearTimer += dt;
 
-        if (m_RecruitState == RecruitState::None && s_NearTimer > 1000)
+        if (m_RecruitState == RecruitState::None && s_NearTimer > 800)
             OpenRecruitmentPrompt();
 
         if (m_RecruitState == RecruitState::WaitingChoice)
         {
-            // Phone widget still works as alternate accept
             s_WidgetCooldown += dt;
             if (s_WidgetCooldown > 350 && CleoFunctions::IS_WIDGET_PRESSED(37))
             {
@@ -135,8 +139,6 @@ void SecretServiceHQ::CreateMarker()
 
     if (m_MarkerHandle == 0)
     {
-        // color 5 = yellow/gold-ish on many SA builds; display 3 = both map + radar
-        // True custom logo on radar needs TXD replace (see assets README)
         int h = CleoFunctions::CREATE_MARKER_AT(
             m_HQPosition.x, m_HQPosition.y, m_HQPosition.z, 5, 3);
         Log::Info("HQ blip handle (raw): " + std::to_string(h));
@@ -257,7 +259,7 @@ bool SecretServiceHQ::IsPlayerNearHQ()
         m_HQPosition.x, m_HQPosition.y, m_HQPosition.z
     );
 
-    return dist < 8.0f;
+    return dist < HQ_NEAR_DIST;
 }
 
 void SecretServiceHQ::OpenRecruitmentPrompt()
@@ -270,8 +272,10 @@ void SecretServiceHQ::OpenRecruitmentPrompt()
     s_PromptRepeatTimer = 0;
     s_WidgetCooldown = 0;
 
+    Branding::UnlockFloatingLogo();
+
     if (Branding::HasMenuVSL())
-        Menu::OpenRecruitment(); // window only — no extra GXT (avoids overlap)
+        Menu::OpenRecruitment();
     else
     {
         CleoFunctions::SHOW_TEXT_BOX("SS_WEL");
