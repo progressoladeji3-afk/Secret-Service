@@ -16,7 +16,6 @@ bool Mod::m_IsAgent = false;
 bool Mod::m_DevMode = false;
 bool Mod::m_HasCleoInitialized = false;
 
-// FBI Rancher model ID (GTA SA)
 static const int MODEL_FBI_RANCHER = 490;
 static const float FBI_NEAR_DIST = 6.0f;
 
@@ -31,7 +30,6 @@ void Mod::Init()
     if (AgentProfile::HasProfile())
     {
         m_IsAgent = true;
-        // Existing agents already know the HQ — unlock floating logo
         Branding::UnlockFloatingLogo();
         Log::Info("Existing agent profile loaded. Rank: " + AgentProfile::GetRankName());
     }
@@ -51,7 +49,6 @@ void Mod::CleoInit()
     Log::Info("Mod::CleoInit() complete");
 }
 
-// Simple scan placeholder — full vehicle-pool iteration can be added later
 static bool IsNearFBIRancher()
 {
     if (!CleoFunctions::PLAYER_DEFINED(0))
@@ -85,24 +82,20 @@ void Mod::Update(int dt)
 
     if (!m_HasCleoInitialized) return;
 
-    // While recruitment window is open, don't open main menu
     if (SecretServiceHQ::IsWaitingForRecruitChoice())
         return;
 
     if (Menu::m_Visible)
         return;
 
-    // Update proximity tick for FBI Rancher / HQ
     bool nearFBI = IsNearFBIRancher();
     Branding::SetNearFBI(nearFBI);
 
     bool openMenu = false;
 
-    // Primary: tap the floating Secret Service logo (only after unlocked)
     if (Branding::WasLogoTapped())
         openMenu = true;
 
-    // Secondary: phone widget still works once floating is unlocked
     if (Branding::IsFloatingUnlocked() && Menu::m_State == MenuState::Closed &&
         CleoFunctions::IS_WIDGET_PRESSED(37))
     {
@@ -130,7 +123,6 @@ void Mod::Draw()
     if (!m_HasCleoInitialized) return;
 
     SecretServiceHQ::Draw();
-    // MenuVSL draws windows + floating logo via AddOnRender
     Menu::Draw();
 }
 
@@ -157,6 +149,6 @@ void Mod::JoinAgency()
 
 void Mod::ShowCredits()
 {
-    Menu::ShowNotification("SECRET SERVICE v0.2.2 by Progress");
+    Menu::ShowNotification("SECRET SERVICE by ZYL PRODUCTIONS");
     CleoFunctions::SHOW_TEXT_BOX("SS_RDY");
 }

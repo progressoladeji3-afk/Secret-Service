@@ -2,6 +2,7 @@
 #include "CustomUI.h"
 #include "../Utils/Log.h"
 #include "../Utils/Branding.h"
+#include "../Mod.h"
 
 #include "menuvsl/IMenuVSL.h"
 
@@ -12,7 +13,7 @@ int Menu::m_NotificationTimer = 0;
 
 void Menu::Init()
 {
-    Log::Info("Menu::Init() — CustomUI mockup driver");
+    Log::Info("Menu::Init() — CustomUI driver");
     m_State = MenuState::Closed;
     m_Visible = false;
     CustomUI::Init();
@@ -33,7 +34,6 @@ void Menu::Update(int dt)
 
 void Menu::Draw()
 {
-    // Drawing is done in MenuVSL AddOnRender → CustomUI::Draw
 }
 
 void Menu::CloseActiveWindow()
@@ -79,6 +79,12 @@ void Menu::OpenMain()
 void Menu::OpenRecruitment()
 {
     if (!Branding::HasMenuVSL()) return;
+    // Already signed up — never open recruitment again
+    if (Mod::m_IsAgent)
+    {
+        OpenMain();
+        return;
+    }
     OpenScreen(MenuState::Recruitment);
     Log::Info("Menu::OpenRecruitment — CustomUI");
 }
@@ -87,33 +93,28 @@ void Menu::OpenProfile()
 {
     if (!Branding::HasMenuVSL()) return;
     OpenScreen(MenuState::Profile);
-    Log::Info("Menu::OpenProfile — CustomUI");
 }
 
 void Menu::OpenAssignment()
 {
     if (!Branding::HasMenuVSL()) return;
     OpenScreen(MenuState::Assignment);
-    Log::Info("Menu::OpenAssignment — CustomUI");
 }
 
 void Menu::OpenRadio()
 {
     if (!Branding::HasMenuVSL()) return;
     OpenScreen(MenuState::Radio);
-    Log::Info("Menu::OpenRadio — CustomUI");
 }
 
 void Menu::OpenDeptServices()
 {
     if (!Branding::HasMenuVSL()) return;
     OpenScreen(MenuState::DeptServices);
-    Log::Info("Menu::OpenDeptServices — CustomUI");
 }
 
 void Menu::OpenAgentCommands()
 {
     if (!Branding::HasMenuVSL()) return;
     OpenScreen(MenuState::AgentCommands);
-    Log::Info("Menu::OpenAgentCommands — CustomUI");
 }
