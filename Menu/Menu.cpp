@@ -19,7 +19,7 @@ float Menu::m_ItemHeight = 48.0f;
 
 void Menu::Init()
 {
-    Log::Info("Menu::Init() - native drawn menu ready");
+    Log::Info("Menu::Init() - native rect menu + GXT text");
     m_State = MenuState::Closed;
     m_Visible = false;
 }
@@ -43,11 +43,11 @@ void Menu::Update(int dt)
 
 void Menu::Draw()
 {
-    // Toast / help strip
+    // Toast bar (rects only — no CFont; labels come from GXT boxes)
     if (!m_NotificationText.empty())
     {
         Draw::DrawRect(40.0f, 40.0f, 420.0f, 52.0f, 0, 0, 0, 210);
-        Draw::DrawText(m_NotificationText, 52.0f, 54.0f, 255, 255, 255);
+        // Text intentionally not drawn here (CFont crash workaround)
     }
 
     if (!m_Visible || m_State == MenuState::Closed)
@@ -55,17 +55,10 @@ void Menu::Draw()
 
     float panelHeight = 70.0f + (m_Items.size() * (m_ItemHeight + 6.0f));
 
-    // Panel background
     Draw::DrawRect(m_MenuX - 12.0f, m_MenuY - 48.0f, m_ItemWidth + 24.0f, panelHeight, 10, 14, 24, 235);
-
-    // Gold accent bar under title
     Draw::DrawRect(m_MenuX - 12.0f, m_MenuY - 48.0f, m_ItemWidth + 24.0f, 4.0f, 255, 200, 40, 255);
 
-    std::string title = "SECRET SERVICE";
-    if (m_State == MenuState::Recruitment) title = "RECRUITMENT";
-    else if (m_State == MenuState::Career) title = "CAREER PROFILE";
-
-    Draw::DrawText(title, m_MenuX, m_MenuY - 36.0f, 255, 215, 0);
+    // Title / item labels skipped until CFont is fixed — use GXT on open instead
 
     for (size_t i = 0; i < m_Items.size(); i++)
     {
@@ -74,11 +67,6 @@ void Menu::Draw()
             Draw::DrawRect(m_MenuX, y, m_ItemWidth, m_ItemHeight, 28, 42, 68, 255);
         else
             Draw::DrawRect(m_MenuX, y, m_ItemWidth, m_ItemHeight, 36, 36, 40, 170);
-
-        int tr = m_Items[i].enabled ? 255 : 160;
-        int tg = m_Items[i].enabled ? 255 : 160;
-        int tb = m_Items[i].enabled ? 255 : 160;
-        Draw::DrawText(m_Items[i].label, m_MenuX + 14.0f, y + 14.0f, tr, tg, tb);
     }
 }
 
@@ -88,8 +76,8 @@ void Menu::OpenMain()
     m_State = MenuState::Main;
     m_Visible = true;
     Log::Info("Menu::OpenMain");
-    m_NotificationText = "Secret Service menu";
-    m_NotificationTimer = 2000;
+    m_NotificationText = "menu";
+    m_NotificationTimer = 1500;
     CleoFunctions::SHOW_TEXT_BOX("SS_MENU");
 }
 
@@ -99,8 +87,8 @@ void Menu::OpenRecruitment()
     m_State = MenuState::Recruitment;
     m_Visible = true;
     Log::Info("Menu::OpenRecruitment");
-    m_NotificationText = "Recruitment desk";
-    m_NotificationTimer = 2500;
+    m_NotificationText = "recruit";
+    m_NotificationTimer = 2000;
     CleoFunctions::SHOW_TEXT_BOX("SS_WEL");
 }
 
@@ -109,11 +97,9 @@ void Menu::OpenCareer()
     BuildCareerItems();
     m_State = MenuState::Career;
     m_Visible = true;
-    std::string msg = AgentProfile::GetRankName() + "  |  Rep " +
-                      std::to_string(AgentProfile::m_Reputation);
-    Log::Info("Menu::OpenCareer - " + msg);
-    m_NotificationText = msg;
-    m_NotificationTimer = 3000;
+    Log::Info("Menu::OpenCareer");
+    m_NotificationText = "career";
+    m_NotificationTimer = 2000;
     CleoFunctions::SHOW_TEXT_BOX("SS_CARE");
 }
 
@@ -126,7 +112,8 @@ void Menu::Close()
 
 void Menu::ShowNotification(const std::string& text, int durationMs)
 {
-    m_NotificationText = text;
+    // Keep a short flag for toast rect only; do NOT put long strings through CFont
+    m_NotificationText = "n";
     m_NotificationTimer = durationMs;
     Log::Info("Notify: " + text);
 }
@@ -158,9 +145,13 @@ void Menu::BuildRecruitmentItems()
     m_Items.push_back({ "> Accept - become Junior Agent", []() {
         Mod::JoinAgency();
         Menu::ShowNotification("Welcome to the Service, Agent.");
+        CleoFunctions::SHOW_TEXT_BOX("SS_YES");
         Menu::Close();
     }});
-    m_Items.push_back({ "X Decline", []() { Menu::Close(); } });
+    m_Items.push_back({ "X Decline", []() {
+        CleoFunctions::SHOW_TEXT_BOX("SS_NO");
+        Menu::Close();
+    } });
 }
 
 void Menu::BuildCareerItems()
