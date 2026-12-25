@@ -7,10 +7,15 @@
 #include <mod/amlmod.h>
 
 static std::string g_ConfigFolder;
-// Default 1247 = bribegold 3D star pickup
 static int g_LogoModelId = 1247;
 static float g_FloatLogoX = 40.0f;
 static float g_FloatLogoY = 160.0f;
+
+static float g_PanelX = 280.0f;
+static float g_PanelY = 20.0f;
+static float g_PanelW = 520.0f;
+static float g_PanelH = 500.0f;
+static bool g_HasPanelPos = false;
 
 void SSConfig::MakePaths()
 {
@@ -32,7 +37,7 @@ void SSConfig::Load()
     std::ifstream f(path);
     if (!f.is_open())
     {
-        Log::Info("No settings.ini — defaults (LogoModelId=1247, float logo 40,160)");
+        Log::Info("No settings.ini — defaults");
         return;
     }
 
@@ -55,6 +60,14 @@ void SSConfig::Load()
                 g_FloatLogoX = std::stof(val);
             else if (key == "FloatLogoY")
                 g_FloatLogoY = std::stof(val);
+            else if (key == "PanelX")
+                { g_PanelX = std::stof(val); g_HasPanelPos = true; }
+            else if (key == "PanelY")
+                { g_PanelY = std::stof(val); g_HasPanelPos = true; }
+            else if (key == "PanelW")
+                { g_PanelW = std::stof(val); g_HasPanelPos = true; }
+            else if (key == "PanelH")
+                { g_PanelH = std::stof(val); g_HasPanelPos = true; }
         }
         catch (...)
         {
@@ -62,7 +75,8 @@ void SSConfig::Load()
     }
 
     Log::Info("LogoModelId=" + std::to_string(g_LogoModelId) +
-              " FloatLogo=" + std::to_string((int)g_FloatLogoX) + "," + std::to_string((int)g_FloatLogoY));
+              " FloatLogo=" + std::to_string((int)g_FloatLogoX) + "," + std::to_string((int)g_FloatLogoY) +
+              " Panel=" + std::to_string((int)g_PanelX) + "," + std::to_string((int)g_PanelY));
 }
 
 void SSConfig::Save()
@@ -78,6 +92,10 @@ void SSConfig::Save()
     f << "LogoModelId=" << g_LogoModelId << "\n";
     f << "FloatLogoX=" << g_FloatLogoX << "\n";
     f << "FloatLogoY=" << g_FloatLogoY << "\n";
+    f << "PanelX=" << g_PanelX << "\n";
+    f << "PanelY=" << g_PanelY << "\n";
+    f << "PanelW=" << g_PanelW << "\n";
+    f << "PanelH=" << g_PanelH << "\n";
 }
 
 std::string SSConfig::GetConfigFolder()
@@ -100,5 +118,19 @@ void SSConfig::SetFloatingLogoPos(float x, float y)
 {
     g_FloatLogoX = x;
     g_FloatLogoY = y;
+    Save();
+}
+
+bool SSConfig::GetPanelPos(float& x, float& y, float& w, float& h)
+{
+    if (!g_HasPanelPos) return false;
+    x = g_PanelX; y = g_PanelY; w = g_PanelW; h = g_PanelH;
+    return true;
+}
+
+void SSConfig::SetPanelPos(float x, float y, float w, float h)
+{
+    g_PanelX = x; g_PanelY = y; g_PanelW = w; g_PanelH = h;
+    g_HasPanelPos = true;
     Save();
 }
