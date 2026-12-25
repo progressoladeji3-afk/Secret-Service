@@ -3,6 +3,7 @@
 #include "Utils/Log.h"
 #include "Utils/Input.h"
 #include "Utils/Config.h"
+#include "Utils/CleoFunctions.h"
 #include "AgentProfile.h"
 #include "SecretServiceHQ.h"
 #include "Menu/Menu.h"
@@ -27,6 +28,9 @@ void Mod::Init()
         Log::Info("Existing agent profile loaded. Rank: " + AgentProfile::GetRankName());
     }
 
+    // Visible proof the mod is alive (CLEO text box if SAUtils is present)
+    CleoFunctions::SHOW_TEXT_BOX("SECRET SERVICE loaded - tap top-left for menu");
+
     Log::Info("Mod::Init() complete");
 }
 
@@ -36,30 +40,22 @@ void Mod::Update(int dt)
 
     m_TimePassed += dt;
 
-    // Core systems (order matters)
     Input::Update(dt);
     SecretServiceHQ::Update(dt);
     Menu::Update(dt);
 
-    // Simple test open: if menu is closed and player taps top-left corner area
-    // this lets us open the menu without needing the HQ for testing
+    // Top-left corner opens main menu (test control)
     if (Menu::m_State == MenuState::Closed && Input::WasTouchJustReleased())
     {
         float tx = Input::GetTouchX();
         float ty = Input::GetTouchY();
 
-        // Top-left 80x80 region opens main menu (temporary test control)
-        if (tx < 80.0f && ty < 80.0f)
+        if (tx < 120.0f && ty < 120.0f)
         {
+            Log::Info("Top-left tap -> OpenMain");
             Menu::OpenMain();
         }
     }
-
-    // Future systems (add in this order):
-    // Assignments::Update(dt);
-    // Convoy::Update(dt);
-    // SecurityTeam::Update(dt);
-    // Radio::Update(dt);
 }
 
 void Mod::Draw()
@@ -72,6 +68,7 @@ void Mod::ToggleDuty(bool onDuty)
 {
     m_Enabled = onDuty;
     Log::Info(onDuty ? "Agent is now ON DUTY" : "Agent is now OFF DUTY");
+    Menu::ShowNotification(onDuty ? "ON DUTY" : "OFF DUTY");
 }
 
 void Mod::JoinAgency()

@@ -12,8 +12,9 @@ class SecretServiceHQ
 {
 public:
     static bool m_Initialized;
-    static Vec3 m_HQPosition;          // Main HQ location
-    static int m_MarkerHandle;         // 3D marker / pickup handle
+    static Vec3 m_HQPosition;          // Main HQ location (LS City Hall)
+    static int m_MarkerHandle;         // map blip handle
+    static int m_SphereHandle;         // red checkpoint sphere
     static bool m_PlayerNearHQ;
     static bool m_RecruitmentOpen;
 

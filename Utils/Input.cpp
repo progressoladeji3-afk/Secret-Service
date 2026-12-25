@@ -1,8 +1,9 @@
 #include "Input.h"
 
-// Declared in main.cpp
+// Declared in main.cpp (same pattern as Danilo MenuVSL)
 struct CVector2D { float x, y; };
 extern CVector2D *m_vecCachedPos;
+extern bool *CTouchInterface_m_bTouchDown;
 
 bool Input::m_TouchDown = false;
 bool Input::m_PrevTouchDown = false;
@@ -14,29 +15,32 @@ void Input::Update(int dt)
 {
     m_TouchReleased = false;
 
-    // Read current touch position from game
+    // Position from game touch cache
     if (m_vecCachedPos)
     {
         m_TouchX = m_vecCachedPos->x;
         m_TouchY = m_vecCachedPos->y;
     }
 
-    // Detect release (was down, now up)
-    if (m_PrevTouchDown && !m_TouchDown)
-    {
-        m_TouchReleased = true;
-    }
+    // Pressed state from game (Danilo style)
+    bool down = false;
+    if (CTouchInterface_m_bTouchDown)
+        down = *CTouchInterface_m_bTouchDown;
+    else
+        down = m_TouchDown; // fallback if only CLEO SS_SEND_TOUCH is used
 
-    m_PrevTouchDown = m_TouchDown;
+    if (m_PrevTouchDown && !down)
+        m_TouchReleased = true;
+
+    m_TouchDown = down;
+    m_PrevTouchDown = down;
 }
 
 void Input::SetTouchState(int touchId, bool down)
 {
-    // We only care about primary touch for menu for now
+    // CLEO opcode path (optional)
     if (touchId == 0 || touchId == 1)
-    {
         m_TouchDown = down;
-    }
 }
 
 bool Input::WasTouchJustReleased()

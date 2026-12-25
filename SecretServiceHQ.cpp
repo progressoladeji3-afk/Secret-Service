@@ -6,12 +6,15 @@
 #include "Utils/CleoFunctions.h"
 
 bool SecretServiceHQ::m_Initialized = false;
-Vec3 SecretServiceHQ::m_HQPosition = { 1544.0f, -1675.0f, 13.5f }; // Near LSPD (placeholder)
+// Los Santos City Hall (Commerce) — thematic Secret Service HQ
+Vec3 SecretServiceHQ::m_HQPosition = { 1481.0f, -1771.0f, 18.8f };
 int SecretServiceHQ::m_MarkerHandle = 0;
+int SecretServiceHQ::m_SphereHandle = 0;
 bool SecretServiceHQ::m_PlayerNearHQ = false;
 bool SecretServiceHQ::m_RecruitmentOpen = false;
 
 static int s_NearTimer = 0;
+static int s_MarkerRetryTimer = 0;
 
 void SecretServiceHQ::Init()
 {
@@ -24,6 +27,17 @@ void SecretServiceHQ::Update(int dt)
 {
     if (!m_Initialized) return;
 
+    // Retry marker creation a few times after load (SAUtils / world may not be ready on first frame)
+    if (m_MarkerHandle == 0 && m_SphereHandle == 0)
+    {
+        s_MarkerRetryTimer += dt;
+        if (s_MarkerRetryTimer > 2000)
+        {
+            s_MarkerRetryTimer = 0;
+            CreateMarker();
+        }
+    }
+
     bool wasNear = m_PlayerNearHQ;
     m_PlayerNearHQ = IsPlayerNearHQ();
 
@@ -31,18 +45,13 @@ void SecretServiceHQ::Update(int dt)
     {
         s_NearTimer += dt;
 
-        // After standing near HQ for 1.5 seconds, offer recruitment or open menu
         if (s_NearTimer > 1500)
         {
             if (!Mod::m_IsAgent && !m_RecruitmentOpen)
             {
                 OpenRecruitmentMenu();
             }
-            else if (Mod::m_IsAgent && Menu::m_State == MenuState::Closed)
-            {
-                // Optional: auto-show a small "Enter HQ" prompt later
-            }
-            s_NearTimer = 0; // reset so it doesn't spam
+            s_NearTimer = 0;
         }
     }
     else
@@ -54,15 +63,28 @@ void SecretServiceHQ::Update(int dt)
 
 void SecretServiceHQ::Draw()
 {
-    if (!m_Initialized) return;
-
-    // Future: draw 3D world text "SECRET SERVICE HQ" when player is within 50m
+    // Marker/sphere are world objects; 2D label later
 }
 
 void SecretServiceHQ::CreateMarker()
 {
-    // Future: CLEO create_sphere / pickup at m_HQPosition
-    Log::Info("HQ marker position set: " +
+    // Red checkpoint sphere + map blip at City Hall
+    if (m_SphereHandle == 0)
+    {
+        m_SphereHandle = CleoFunctions::CREATE_SPHERE(
+            m_HQPosition.x, m_HQPosition.y, m_HQPosition.z, 1.5f);
+        Log::Info("HQ sphere handle: " + std::to_string(m_SphereHandle));
+    }
+
+    if (m_MarkerHandle == 0)
+    {
+        // color 0 = red-ish, display 3 = both map + arrow (typical SA values)
+        m_MarkerHandle = CleoFunctions::CREATE_MARKER_AT(
+            m_HQPosition.x, m_HQPosition.y, m_HQPosition.z, 0, 3);
+        Log::Info("HQ blip handle: " + std::to_string(m_MarkerHandle));
+    }
+
+    Log::Info("HQ at City Hall: " +
               std::to_string(m_HQPosition.x) + ", " +
               std::to_string(m_HQPosition.y) + ", " +
               std::to_string(m_HQPosition.z));
@@ -70,7 +92,16 @@ void SecretServiceHQ::CreateMarker()
 
 void SecretServiceHQ::RemoveMarker()
 {
-    m_MarkerHandle = 0;
+    if (m_SphereHandle != 0)
+    {
+        CleoFunctions::DESTROY_SPHERE(m_SphereHandle);
+        m_SphereHandle = 0;
+    }
+    if (m_MarkerHandle != 0)
+    {
+        CleoFunctions::DISABLE_MARKER(m_MarkerHandle);
+        m_MarkerHandle = 0;
+    }
 }
 
 bool SecretServiceHQ::IsPlayerNearHQ()
@@ -79,12 +110,17 @@ bool SecretServiceHQ::IsPlayerNearHQ()
         return false;
 
     CVector playerPos = CleoFunctions::GET_PLAYER_POSITION();
+
+    // If we got zeros, SAUtils/opcodes likely failed
+    if (playerPos.x == 0.0f && playerPos.y == 0.0f && playerPos.z == 0.0f)
+        return false;
+
     float dist = CleoFunctions::DISTANCE_BETWEEN_POINTS(
         playerPos.x, playerPos.y, playerPos.z,
         m_HQPosition.x, m_HQPosition.y, m_HQPosition.z
     );
 
-    return dist < 5.0f; // within 5 metres
+    return dist < 8.0f;
 }
 
 void SecretServiceHQ::OpenRecruitmentMenu()

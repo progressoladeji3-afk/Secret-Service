@@ -19,7 +19,7 @@
 #include "cleo.h"
 cleo_ifs_t* cleo = NULL;
 
-// SAUtils (optional)
+// SAUtils (optional but needed for markers / player pos)
 #include "isautils.h"
 ISAUtils* sautils = NULL;
 
@@ -35,6 +35,7 @@ MYMODCFG(net.progress.secretservice, SecretService, 0.1.0, Progress)
 
 // Game symbols
 CVector2D *m_vecCachedPos = nullptr;
+bool *CTouchInterface_m_bTouchDown = nullptr; // same as Danilo MenuVSL Input
 uintptr_t* pVehiclePool = nullptr;
 uintptr_t* pPedPool = nullptr;
 
@@ -54,8 +55,13 @@ int nGameLoaded = -1;
 
 DECL_HOOK(void*, UpdateGameLogic, uintptr_t a1)
 {
-    // Fallback / secondary update path
-    // Primary path is the CLEO opcode PROCESS_SECRETSERVICE
+    // Drive the mod every frame even if CLEO .csa is missing
+    // (CLEO opcode path still works in parallel when the script is installed)
+    if (nGameLoaded == 0)
+    {
+        Mod::Update(16);
+        Mod::Draw();
+    }
     return UpdateGameLogic(a1);
 }
 
@@ -103,7 +109,7 @@ extern "C" void OnModLoad()
     cfg->Bind("GitHub", "", "About")->SetString("https://github.com/progressoladeji3-afk/Secret-Service"); cfg->ClearLast();
     cfg->Save();
 
-    // Interfaces (GetInterface is provided by AML interface.h)
+    // Interfaces
     cleo = (cleo_ifs_t*)GetInterface("CLEO");
     sautils = (ISAUtils*)GetInterface("SAUtils");
 
@@ -112,6 +118,9 @@ extern "C" void OnModLoad()
         Log::Error("CLEO not found! Mod will not work.");
         return;
     }
+
+    if (!sautils)
+        Log::Error("SAUtils not found! HQ markers and player position will not work.");
 
     // Version checks
     std::string cleoVersion = CheckModVersion(
@@ -128,6 +137,7 @@ extern "C" void OnModLoad()
     Log::Info("SECRET SERVICE v0.1.0");
     Log::Info("CLEO version: " + cleoVersion);
     Log::Info("AML version: " + amlVersion);
+    Log::Info("SAUtils: " + std::string(sautils ? "yes" : "NO"));
     Log::Info("----------------------------");
 
     // Resolve symbols from libGTASA.so
@@ -147,6 +157,9 @@ extern "C" void OnModLoad()
     }
 
     SET_TO(m_vecCachedPos, aml->GetSym(hGTASA, "_ZN15CTouchInterface14m_vecCachedPosE"));
+    // Same symbol Danilo uses for touch pressed state
+    SET_TO(CTouchInterface_m_bTouchDown, aml->GetSym(hGTASA, "_ZN15CTouchInterface11m_bTouchDownE"));
+
     SET_TO(pVehiclePool, aml->GetSym(hGTASA, "_ZN6CPools15ms_pVehiclePoolE"));
     SET_TO(pPedPool, aml->GetSym(hGTASA, "_ZN6CPools11ms_pPedPoolE"));
 
@@ -157,9 +170,14 @@ extern "C" void OnModLoad()
     SET_TO(GetPedRef, aml->GetSym(hGTASA, "_ZN6CPools9GetPedRefEP4CPed"));
     SET_TO(GetPedFromRef, aml->GetSym(hGTASA, "_ZN6CPools6GetPedEi"));
 
+    if (!m_vecCachedPos)
+        Log::Error("m_vecCachedPos not resolved");
+    if (!CTouchInterface_m_bTouchDown)
+        Log::Error("CTouchInterface_m_bTouchDown not resolved - touch menu will not work");
+
     HOOKPLT(UpdateGameLogic, gameAddr + 0x66FE58);
 
-    // Register custom CLEO opcodes (this is how the Update loop is driven)
+    // Register custom CLEO opcodes
     Log::Info("Registering CLEO opcodes...");
     __reg_op_func(PROCESS_SECRETSERVICE, PROCESS_SECRETSERVICE);
     __reg_op_func(SS_SEND_TOUCH, SS_SEND_TOUCH);
@@ -169,5 +187,5 @@ extern "C" void OnModLoad()
     Mod::Init();
 
     Log::Info("Load() END - SECRET SERVICE ready");
-    Log::Info("Place the CLEO script (cleo/SecretService.csa) in your CLEO folder.");
+    Log::Info("Tap top-left corner to open menu. HQ is at LS City Hall.");
 }
