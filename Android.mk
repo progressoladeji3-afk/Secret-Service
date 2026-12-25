@@ -19,6 +19,7 @@ LOCAL_SRC_FILES  := main.cpp \
 LOCAL_LDLIBS     := -llog -ldl
 LOCAL_C_INCLUDES := $(LOCAL_PATH) \
                     $(LOCAL_PATH)/include \
+                    $(LOCAL_PATH)/include/menuvsl \
                     $(LOCAL_PATH)/Menu \
                     $(LOCAL_PATH)/Utils
 LOCAL_CFLAGS     := -O2 -w -s
