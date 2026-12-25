@@ -3,6 +3,8 @@
 // MenuVSL branding: logo texture, HQ world text, floating logo button.
 // Requires MenuVSL installed.
 
+struct CSprite2d; // from SimpleGTA via menuvsl
+
 class Branding
 {
 public:
@@ -12,8 +14,11 @@ public:
     static void* GetMenuVSL(); // IMenuVSL*
 
     static void DrawHQWorldLogo();
-    static void DrawFloatingLogo(); // HUD button (replaces dry status / green zone)
-    static void TryLoadLogo();      // safe deferred load
+    static void DrawFloatingLogo();
+    static void TryLoadLogo();
 
-    static bool WasLogoTapped(); // true once after a short tap (not a drag)
+    static bool WasLogoTapped();
+
+    // For CustomUI header badge (may be null if not loaded)
+    static CSprite2d* GetLogoSprite();
 };
