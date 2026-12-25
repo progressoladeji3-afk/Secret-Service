@@ -14,7 +14,10 @@ LOCAL_SRC_FILES  := main.cpp \
                     Utils/CleoFunctions.cpp
 
 LOCAL_LDLIBS     := -llog -ldl
-LOCAL_C_INCLUDES := $(LOCAL_PATH) $(LOCAL_PATH)/include $(LOCAL_PATH)/Menu $(LOCAL_PATH)/Utils
+LOCAL_C_INCLUDES := $(LOCAL_PATH) \
+                    $(LOCAL_PATH)/include \
+                    $(LOCAL_PATH)/Menu \
+                    $(LOCAL_PATH)/Utils
 LOCAL_CFLAGS     := -O2 -w -s
 LOCAL_CPPFLAGS   := -O2 -w -s -std=c++17
 
