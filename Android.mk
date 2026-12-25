@@ -1,0 +1,21 @@
+LOCAL_PATH := $(call my-dir)
+
+include $(CLEAR_VARS)
+LOCAL_MODULE     := SecretService
+LOCAL_SRC_FILES  := main.cpp \
+                    Mod.cpp \
+                    AgentProfile.cpp \
+                    SecretServiceHQ.cpp \
+                    Menu/Menu.cpp \
+                    Menu/Draw.cpp \
+                    Utils/Log.cpp \
+                    Utils/Input.cpp \
+                    Utils/Config.cpp \
+                    Utils/CleoFunctions.cpp
+
+LOCAL_LDLIBS     := -llog -ldl
+LOCAL_C_INCLUDES := $(LOCAL_PATH) $(LOCAL_PATH)/include $(LOCAL_PATH)/Menu $(LOCAL_PATH)/Utils
+LOCAL_CFLAGS     := -O2 -w -s
+LOCAL_CPPFLAGS   := -O2 -w -s -std=c++17
+
+include $(BUILD_SHARED_LIBRARY)
