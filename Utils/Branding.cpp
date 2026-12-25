@@ -5,6 +5,7 @@
 #include "../SecretServiceHQ.h"
 #include "../Mod.h"
 #include "../Menu/Menu.h"
+#include "../Menu/CustomUI.h"
 
 #include <mod/amlmod.h>
 #include <string>
@@ -13,7 +14,7 @@
 
 #include "menuvsl/IMenuVSL.h"
 
-struct RwTexture; // opaque — MenuVSL returns this from LoadRwTextureFromFile
+struct RwTexture;
 
 extern void* g_menuVSL;
 
@@ -23,7 +24,6 @@ static bool g_LogoTried = false;
 static bool g_LogoOk = false;
 static int g_LogoLoadDelayMs = 0;
 
-// Floating logo button (screen space)
 static float g_LogoX = 40.0f;
 static float g_LogoY = 160.0f;
 static const float LOGO_SIZE = 72.0f;
@@ -45,6 +45,13 @@ bool Branding::HasMenuVSL()
 void* Branding::GetMenuVSL()
 {
     return menuVSL;
+}
+
+CSprite2d* Branding::GetLogoSprite()
+{
+    if (g_LogoOk && g_LogoSprite.m_pTexture)
+        return &g_LogoSprite;
+    return nullptr;
 }
 
 bool Branding::WasLogoTapped()
@@ -69,7 +76,6 @@ void Branding::TryLoadLogo()
 
     std::string path = SSConfig::GetConfigFolder() + "/assets/ss_logo.png";
 
-    // Safety: skip missing / huge files (2MB+ PNG can black-screen low-end devices)
     struct stat st;
     if (stat(path.c_str(), &st) != 0)
     {
@@ -84,16 +90,8 @@ void Branding::TryLoadLogo()
     }
 
     void* tex = nullptr;
-    try
-    {
-        // flipHorizontal=false — true was unnecessary and can confuse some builds
-        tex = menuVSL->LoadRwTextureFromFile(path, "ss_logo", false);
-    }
-    catch (...)
-    {
-        Log::Error("Branding: exception loading logo — skipped");
-        tex = nullptr;
-    }
+    try { tex = menuVSL->LoadRwTextureFromFile(path, "ss_logo", false); }
+    catch (...) { tex = nullptr; }
 
     if (tex)
     {
@@ -102,10 +100,7 @@ void Branding::TryLoadLogo()
         Log::Info("Branding: loaded logo " + path);
     }
     else
-    {
-        Log::Info("Branding: LoadRwTextureFromFile failed for " + path +
-                  " — HUD will use gold badge fallback");
-    }
+        Log::Info("Branding: logo load failed — gold badge fallback");
 }
 
 void Branding::Init()
@@ -113,22 +108,22 @@ void Branding::Init()
     menuVSL = reinterpret_cast<IMenuVSL*>(g_menuVSL);
     if (!menuVSL)
     {
-        Log::Error("Branding: MenuVSL NOT found — install libMenuVSL.so for elegant menu + logo");
+        Log::Error("Branding: MenuVSL NOT found — install libMenuVSL.so");
         return;
     }
 
-    Log::Info("Branding: MenuVSL bound — floating logo + windows enabled");
+    Log::Info("Branding: MenuVSL bound — CustomUI + floating logo");
 
-    // Restore saved logo position if any
     SSConfig::GetFloatingLogoPos(g_LogoX, g_LogoY);
-
-    // Defer texture load ~2s after init so the game finishes boot (prevents black screen)
     g_LogoLoadDelayMs = 2000;
     g_LogoTried = false;
 
+    CustomUI::Init();
+
     menuVSL->AddOnRender([]() {
         Branding::DrawHQWorldLogo();
-        Branding::DrawFloatingLogo();
+        CustomUI::Draw();           // full mockup panels when menu open
+        Branding::DrawFloatingLogo(); // keep logo above when menu closed
     });
 }
 
@@ -143,10 +138,9 @@ void Branding::Update(int dt)
             TryLoadLogo();
     }
 
-    // Only show / interact with floating logo once player is in-world
     if (!Mod::m_HasCleoInitialized) return;
 
-    // While a full menu is open, don't steal touches for the logo
+    // Custom menu owns touch while open
     if (Menu::m_Visible)
     {
         g_Dragging = false;
@@ -182,7 +176,6 @@ void Branding::Update(int dt)
         {
             g_LogoX = tx - g_DragOffX;
             g_LogoY = ty - g_DragOffY;
-            // soft clamp
             if (g_LogoX < 4.0f) g_LogoX = 4.0f;
             if (g_LogoY < 4.0f) g_LogoY = 4.0f;
             if (g_LogoX > 900.0f) g_LogoX = 900.0f;
@@ -193,9 +186,9 @@ void Branding::Update(int dt)
     if (!down && g_PressOnLogo)
     {
         if (!g_MovedBeyondTap)
-            g_LogoTapped = true; // short tap → open menu
+            g_LogoTapped = true;
         else
-            SSConfig::SetFloatingLogoPos(g_LogoX, g_LogoY); // save after drag
+            SSConfig::SetFloatingLogoPos(g_LogoX, g_LogoY);
 
         g_PressOnLogo = false;
         g_Dragging = false;
@@ -204,8 +197,8 @@ void Branding::Update(int dt)
 
 void Branding::DrawHQWorldLogo()
 {
-    if (!menuVSL) return;
-    if (!Mod::m_HasCleoInitialized) return;
+    if (!menuVSL || !Mod::m_HasCleoInitialized) return;
+    if (Menu::m_Visible) return; // hide world text while menu open
 
     CVector pos(
         SecretServiceHQ::m_HQPosition.x,
@@ -215,7 +208,6 @@ void Branding::DrawHQWorldLogo()
 
     menuVSL->SetDrawWithFixedScale(false);
     menuVSL->DrawWorldText("~y~SECRET SERVICE", pos, CRGBA(255, 215, 0, 255), ALIGN_CENTER);
-
     CVector pos2 = pos;
     pos2.z -= 0.35f;
     menuVSL->DrawWorldText("~w~HQ", pos2, CRGBA(255, 255, 255, 255), ALIGN_CENTER);
@@ -224,12 +216,11 @@ void Branding::DrawHQWorldLogo()
 
 void Branding::DrawFloatingLogo()
 {
-    if (!menuVSL) return;
-    if (!Mod::m_HasCleoInitialized) return;
+    if (!menuVSL || !Mod::m_HasCleoInitialized) return;
+    if (Menu::m_Visible) return; // hide floating button while full menu open
 
     menuVSL->SetDrawWithFixedScale(true);
 
-    // Soft shadow + navy plate behind logo
     menuVSL->DrawRect(
         CVector2D(g_LogoX - 4.0f, g_LogoY - 4.0f),
         CVector2D(LOGO_SIZE + 8.0f, LOGO_SIZE + 8.0f),
@@ -251,7 +242,6 @@ void Branding::DrawFloatingLogo()
     }
     else
     {
-        // Gold badge fallback (no PNG / load failed)
         menuVSL->DrawRect(
             CVector2D(g_LogoX + 14.0f, g_LogoY + 14.0f),
             CVector2D(LOGO_SIZE - 28.0f, LOGO_SIZE - 28.0f),
