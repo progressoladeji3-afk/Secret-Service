@@ -3,7 +3,8 @@
 #include <string>
 
 // Built-in drawing helpers (no MenuVSL)
-// These will later be backed by CLEO drawing opcodes or direct RW calls.
+// Currently a simple implementation that works for the menu.
+// Can be upgraded later to full CSprite2d / RW if needed.
 
 class Draw
 {

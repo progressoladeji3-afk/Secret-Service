@@ -1,8 +1,7 @@
 #pragma once
 
-// Thin wrappers around CLEO opcodes.
-// Same style as Danilo's CleoFunctions.
-// Full implementations will be filled as we need them.
+// Thin wrappers around CLEO opcodes (via SAUtils ScriptCommand)
+// Same style as Danilo's CleoFunctions (Mod Policia).
 
 struct CVector
 {
@@ -19,4 +18,10 @@ public:
     static float DISTANCE_BETWEEN_POINTS(float x1, float y1, float z1, float x2, float y2, float z2);
     static void SHOW_TEXT_BOX(const char* gxt);
     static void PRINT_HELP(const char* text);
+
+    // Useful extras we will need soon
+    static int  CREATE_SPHERE(float x, float y, float z, float radius);
+    static void DESTROY_SPHERE(int sphere);
+    static int  CREATE_MARKER_AT(float x, float y, float z, int color, int display);
+    static void DISABLE_MARKER(int blip);
 };
