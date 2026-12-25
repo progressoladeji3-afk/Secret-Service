@@ -9,7 +9,8 @@
 
 #include "menuvsl/IMenuVSL.h"
 
-// Set from main.cpp via GetInterface("MenuVSL")
+struct RwTexture; // opaque — MenuVSL returns this from LoadRwTextureFromFile
+
 extern void* g_menuVSL;
 
 static IMenuVSL* menuVSL = nullptr;
@@ -83,7 +84,6 @@ void Branding::DrawStatusBar()
 {
     if (!menuVSL) return;
 
-    // Only show status when agent or near HQ
     if (!Mod::m_IsAgent && !SecretServiceHQ::m_PlayerNearHQ)
         return;
 
