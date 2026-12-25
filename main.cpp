@@ -72,7 +72,7 @@ std::string CheckModVersion(std::vector<std::string> GUIDs, std::vector<std::str
 
 extern "C" void OnModPreLoad()
 {
-    Config::MakePaths();
+    SSConfig::MakePaths();
 
     char logPath[512];
     sprintf(logPath, "%s/SecretService/", aml->GetConfigPath());
@@ -157,7 +157,7 @@ extern "C" void OnModLoad()
     __reg_op_func(SS_SEND_TOUCH, SS_SEND_TOUCH);
 
     // Config + core init
-    Config::Load();
+    SSConfig::Load();
     Mod::Init();
 
     Log::Info("Load() END - SECRET SERVICE ready");

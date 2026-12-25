@@ -2,7 +2,8 @@
 
 #include <string>
 
-class Config
+// Named SSConfig to avoid collision with AML's mod/config.h (class Config)
+class SSConfig
 {
 public:
     static void MakePaths();

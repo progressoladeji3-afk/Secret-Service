@@ -30,7 +30,8 @@ jobs:
 
       - name: Download CLEO header
         run: |
-          curl -L -o include/cleo.h https://raw.githubusercontent.com/AndroidModLoader/GTA_CLEOMod/main/cleo.h
+          # Use RUSJJ_CLEO_MOD branch — main branch header is incomplete (missing ICLEO / eGameIdent)
+          curl -L -o include/cleo.h https://raw.githubusercontent.com/AndroidModLoader/GTA_CLEOMod/RUSJJ_CLEO_MOD/cleo.h
           echo "cleo.h ready"
 
       - name: Download SAUtils header

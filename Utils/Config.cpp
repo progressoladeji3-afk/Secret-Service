@@ -6,7 +6,7 @@
 
 static std::string g_ConfigFolder;
 
-void Config::MakePaths()
+void SSConfig::MakePaths()
 {
     g_ConfigFolder = std::string(aml->GetConfigPath()) + "/SecretService";
 
@@ -16,18 +16,18 @@ void Config::MakePaths()
     Log::Info("Config folder: " + g_ConfigFolder);
 }
 
-void Config::Load()
+void SSConfig::Load()
 {
     // Future: load settings.ini
-    Log::Info("Config::Load()");
+    Log::Info("SSConfig::Load()");
 }
 
-void Config::Save()
+void SSConfig::Save()
 {
     // Future: save settings.ini
 }
 
-std::string Config::GetConfigFolder()
+std::string SSConfig::GetConfigFolder()
 {
     return g_ConfigFolder;
 }
