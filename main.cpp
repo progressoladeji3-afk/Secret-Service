@@ -1,6 +1,6 @@
 // SECRET SERVICE - GTA SA Android
-// Native C++17 AML mod — no MenuVSL required
-// 3D HQ logo = CLEO CREATE_OBJECT prop at City Hall
+// Native C++17 AML mod — no MenuVSL required (SAADOX-safe)
+// HQ visual = Danilo ModPolicia duty pickup (model 1210, floats + spins)
 
 #include <mod/amlmod.h>
 #include <mod/logger.h>
@@ -24,7 +24,7 @@ ISAUtils* sautils = NULL;
 struct CVector2D { float x, y; };
 class CCamera;
 
-MYMODCFG(net.progress.secretservice, SecretService, 0.1.2, Progress)
+MYMODCFG(net.progress.secretservice, SecretService, 0.1.3, Progress)
 
 CVector2D *m_vecCachedPos = nullptr;
 bool *CTouchInterface_m_bTouchDown = nullptr;
@@ -101,7 +101,7 @@ extern "C" void OnModLoad()
     }
 
     if (!sautils)
-        Log::Error("SAUtils not found! HQ markers / 3D logo / player position will not work.");
+        Log::Error("SAUtils not found! HQ markers / duty pickup / player position will not work.");
 
     std::string cleoVersion = CheckModVersion(
         { "net.rusjj.cleolib", "net.rusjj.cleomod" },
@@ -114,11 +114,12 @@ extern "C" void OnModLoad()
     );
 
     Log::Info("----------------------------");
-    Log::Info("SECRET SERVICE v0.1.2");
+    Log::Info("SECRET SERVICE v0.1.3");
     Log::Info("CLEO version: " + cleoVersion);
     Log::Info("AML version: " + amlVersion);
     Log::Info("SAUtils: " + std::string(sautils ? "yes" : "NO"));
-    Log::Info("MenuVSL: not used");
+    Log::Info("MenuVSL: not used (SAADOX-safe)");
+    Log::Info("HQ visual: duty pickup 1210 (ModPolicia style)");
     Log::Info("----------------------------");
 
     void* hGTASA = dlopen("libGTASA.so", RTLD_LAZY);
@@ -162,5 +163,5 @@ extern "C" void OnModLoad()
     Mod::Init();
 
     Log::Info("Load() END - SECRET SERVICE ready");
-    Log::Info("HQ: LS City Hall — 3D logo object + red marker. No MenuVSL.");
+    Log::Info("HQ: LS City Hall — duty pickup 1210 + red marker. No MenuVSL.");
 }
