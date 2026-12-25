@@ -2,13 +2,17 @@
 
 // Minimal types matching Danilo1301 MenuVSL (SimpleGTA.h)
 
+#ifndef __SS_CVECTOR_DEFINED__
+#define __SS_CVECTOR_DEFINED__
 class CVector {
 public:
     float x = 0.0f;
     float y = 0.0f;
     float z = 0.0f;
+    CVector() = default;
     CVector(float x, float y, float z) : x(x), y(y), z(z) {}
 };
+#endif
 
 class CVector2D {
 public:
