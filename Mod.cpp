@@ -38,9 +38,8 @@ void Mod::CleoInit()
 
     SecretServiceHQ::CreateMarker();
 
-    // Safe now: game world is up. HELP16 is a built-in GXT key (visible text box).
-    CleoFunctions::SHOW_TEXT_BOX("HELP16");
-    Log::Info("SECRET SERVICE ready — stand at LS City Hall red marker to join. Widget/menu for duty.");
+    CleoFunctions::SHOW_TEXT_BOX("SS_RDY");
+    Log::Info("SECRET SERVICE ready — go to LS City Hall red marker to apply.");
 
     Log::Info("Mod::CleoInit() complete");
 }
@@ -63,9 +62,11 @@ void Mod::Update(int dt)
 
     if (!m_HasCleoInitialized) return;
 
-    // --- Open main menu ---
-    // 1) Top-left tap (needs touch symbol — may be unavailable)
-    // 2) CLEO widget 37 (phone/widget) — Danilo-style fallback when native touch is missing
+    // While recruitment is waiting for a choice, phone widget is used for ACCEPT — do not open main menu
+    if (SecretServiceHQ::IsWaitingForRecruitChoice())
+        return;
+
+    // Main menu / duty only after you are an agent (or free explore)
     bool openMenu = false;
 
     if (Menu::m_State == MenuState::Closed && Input::WasTouchJustReleased())
@@ -107,8 +108,7 @@ void Mod::ToggleDuty(bool onDuty)
     m_Enabled = onDuty;
     Log::Info(onDuty ? "Agent is now ON DUTY" : "Agent is now OFF DUTY");
     Menu::ShowNotification(onDuty ? "ON DUTY" : "OFF DUTY");
-    // Visible GXT feedback
-    CleoFunctions::SHOW_TEXT_BOX("HELP16");
+    CleoFunctions::SHOW_TEXT_BOX(onDuty ? "SS_ON" : "SS_OFF");
 }
 
 void Mod::JoinAgency()
@@ -120,11 +120,11 @@ void Mod::JoinAgency()
 
     Log::Info("Player has joined the Secret Service as Junior Agent");
     Menu::ShowNotification("Welcome to the Secret Service, Agent.");
-    CleoFunctions::SHOW_TEXT_BOX("HELP16");
+    CleoFunctions::SHOW_TEXT_BOX("SS_YES");
 }
 
 void Mod::ShowCredits()
 {
     Menu::ShowNotification("SECRET SERVICE v0.1.0 by Progress");
-    CleoFunctions::SHOW_TEXT_BOX("HELP16");
+    CleoFunctions::SHOW_TEXT_BOX("SS_RDY");
 }

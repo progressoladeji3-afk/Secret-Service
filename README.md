@@ -2,88 +2,45 @@
 
 Complete government-protection career simulation mod for **GTA San Andreas Android** (v2.00).
 
-## Overview
+## Current status (v0.1.x)
 
-Become a Secret Service agent. Join the agency, receive protection assignments, protect VIPs and government officials, manage security teams and convoys, respond to emergencies, and progress through official career ranks.
+- Stable load (CLEO deferred until player is defined — Danilo ModPolicia pattern)
+- HQ marker at LS City Hall
+- **Recruitment: Accept / Decline**
+  - Walk into the red marker → welcome prompt
+  - **Accept:** phone widget (widget 37) or top-left tap
+  - **Decline:** walk away from the marker
+- Persistent agent profile
+- Duty toggle (after join) via phone widget
 
-### Key Features (Planned)
+## Install
 
-- Dedicated Secret Service Headquarters with recruitment
-- 8 career ranks (Junior Agent → Director General)
-- Automatic + player-selected protection assignments
-- VIP protection & presidential motorcades
-- Convoy operations (max 4 ground vehicles + 1 helicopter)
-- Controllable security agents
-- Random security incidents
-- Intelligence assignments
-- Reputation & promotion system
-- Vehicle management & garage
-- Radio dispatch
-- Persistent career profile (save system)
-- **Built-in menu** (no external MenuVSL dependency)
+1. `libSecretService.so` → game `mods` folder (AML)
+2. Optional CLEO:
+   - Compile `cleo/SecretService.txt` → `SecretService.csa`
+   - Copy `SecretService.csa` **and** `cleo/SecretService.fxt` into your CLEO folder  
+     (FXT gives proper on-screen welcome / accept / decline text)
 
-## Technical Specs
+Required: AML 1.3+, CLEO 2.0.1.x, SAUtils 1.6, GTA SA Android **2.00**
 
-| Item              | Value                  |
-|-------------------|------------------------|
-| Game              | GTA San Andreas Android |
-| Game version      | 2.00                   |
-| Mod loader        | AML 1.3.0+             |
-| CLEO              | 2.0.1.10+              |
-| Language          | Native C++17           |
-| Architecture      | ARM32 / 32-bit         |
-| Menu              | Built-in (no MenuVSL)  |
+## How recruitment works
 
-## Project Structure
+1. Spawn / load game
+2. Go to **Los Santos City Hall** (map blip / red checkpoint)
+3. Stand in the marker → welcome message
+4. **Accept** with the **phone widget**, or **Decline** by leaving the marker
+5. After accept, profile is saved; use phone widget again later for duty toggle
 
-```
-Secret-Service/
-├── Android.mk / Application.mk
-├── main.cpp                 # AML entry + opcode registration
-├── opcodes.h                # PROCESS_SECRETSERVICE (0x0F30)
-├── Mod.h / Mod.cpp          # Core controller + Update loop
-├── AgentProfile.h/cpp       # Persistent career data
-├── SecretServiceHQ.h/cpp    # HQ + recruitment
-├── Menu/                    # Built-in touch UI
-├── Utils/                   # Log, Input, Config, CleoFunctions
-└── cleo/SecretService.txt   # CLEO driver script (compile to .csa)
-```
+## Technical
 
-## How the Update Loop Works
+| Item | Value |
+|------|--------|
+| Game | GTA SA Android 2.00 |
+| Loader | AML 1.3.0+ |
+| CLEO | 2.0.1.10+ |
+| Language | C++17 |
+| Arch | ARM32 (armeabi-v7a) |
 
-Same pattern as Danilo’s Mod Policia:
+Reference architecture: Danilo1301 GTASA_libModPolicia
 
-1. `main.cpp` registers custom CLEO opcode `0x0F30` (`PROCESS_SECRETSERVICE`)
-2. CLEO script (`cleo/SecretService.txt`) runs every frame and calls that opcode
-3. The opcode handler calls `Mod::Update(dt)` + `Mod::Draw()`
-4. All systems (HQ, Menu, Input, future Assignments/Convoy…) run from there
-
-## Current Status (v0.1.0 skeleton)
-
-| System                    | Status        |
-|---------------------------|---------------|
-| AML bootstrap             | Done          |
-| CLEO opcode + driver loop | Done          |
-| Built-in menu (no MenuVSL)| Done          |
-| AgentProfile save/load    | Done          |
-| 8 ranks + reputation      | Done          |
-| HQ proximity + recruitment| Done (logic)  |
-| Touch input               | Partial       |
-| Drawing (rects/text)      | Stubs         |
-| Real CLEO wrappers        | Stubs         |
-| Assignments / Convoy      | Not started   |
-
-## Build Requirements
-
-- Android NDK (r21+)
-- AML headers + CLEO headers (place in `include/`)
-- Compile CLEO script with Sanny Builder → `SecretService.csa`
-
-## Test Controls (temporary)
-
-- Tap **top-left corner** of the screen (approx 80×80 px) → opens main menu
-
----
-
-**Author:** Progress (Ola Digital World / DealTree)  
-**Reference architecture:** Danilo1301 GTASA_libModPolicia
+**Author:** Progress (Ola Digital World / DealTree)
