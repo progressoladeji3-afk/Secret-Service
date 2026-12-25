@@ -26,13 +26,21 @@ public:
 
     static bool IS_WIDGET_PRESSED(int widgetId);
 
-    // 3D world object (logo / prop at HQ)
+    // Models
     static void REQUEST_MODEL(int modelId);
     static bool HAS_MODEL_LOADED(int modelId);
+    static bool MODEL_AVAILABLE(int modelId); // alias of HAS_MODEL_LOADED (Danilo name)
     static void MARK_MODEL_AS_NO_LONGER_NEEDED(int modelId);
+
+    // 3D world object
     static int  CREATE_OBJECT(int modelId, float x, float y, float z);
     static void DELETE_OBJECT(int objectHandle);
     static void SET_OBJECT_HEADING(int objectHandle, float heading);
     static void SET_OBJECT_COORDINATES(int objectHandle, float x, float y, float z);
     static void FREEZE_OBJECT_POSITION(int objectHandle, bool freeze);
+
+    // Pickups — same as Mod Policia duty (model 1210, type 6)
+    // Floats and spins automatically in-game
+    static int  CREATE_PICKUP(int modelId, int pickupType, float x, float y, float z);
+    static void DESTROY_PICKUP(int pickupHandle);
 };
