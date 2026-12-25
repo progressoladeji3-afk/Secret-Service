@@ -7,24 +7,10 @@
 
 #include <mod/amlmod.h>
 #include <string>
+#include <functional>
 
 // Forward-declared real interface pointer from main.cpp
-struct IMenuVSL_Real;
-extern void* g_menuVSL; // opaque; set in main.cpp
-
-// We call MenuVSL through a small C-style thunk table we fill after GetInterface,
-// to avoid fragile partial vtables. See Branding_BindMenuVSL().
-
-typedef void (*Fn_DrawWorldText)(void* self, std::string text, float x, float y, float z, unsigned char r, unsigned char g, unsigned char b, unsigned char a, int align);
-typedef void (*Fn_DrawString)(void* self, std::string text, float x, float y, unsigned char r, unsigned char g, unsigned char b, unsigned char a, int align);
-typedef void (*Fn_DrawRect)(void* self, float x, float y, float w, float h, unsigned char r, unsigned char g, unsigned char b, unsigned char a);
-typedef void (*Fn_SetFixedScale)(void* self, bool enabled);
-typedef void* (*Fn_LoadTex)(void* self, std::string file, std::string name, bool flip);
-typedef void (*Fn_DrawSprite)(void* self, void* sprite, float x, float y, float w, float h);
-typedef void (*Fn_AddOnRender)(void* self, void (*fn)());
-
-// Use the real IMenuVSL from a complete header-compatible approach:
-// Include only what we need by casting to the methods via a local abstract class matching order.
+extern void* g_menuVSL; // opaque; set in main.cpp when MenuVSL is present
 
 namespace {
 
@@ -34,14 +20,14 @@ struct CRGBA { unsigned char r,g,b,a; CRGBA(unsigned char R,unsigned char G,unsi
 enum eFontAlignment : unsigned char { ALIGN_CENTER=0, ALIGN_LEFT=1, ALIGN_RIGHT=2 };
 struct CSprite2d { void* m_pTexture; };
 
-// Full virtual layout matching Danilo IMenuVSL up through AddModCredits-ish — only call methods we need.
+// Virtual layout matching Danilo IMenuVSL — only call methods we need.
 class IMenuVSL {
 public:
     void* debug;
     unsigned int deltaTime;
     virtual void* AddWindow() = 0;
     virtual void* GetWindowsPlaceholder() = 0;
-    virtual void DrawRect_CRect() = 0; // unused
+    virtual void DrawRect_CRect() = 0;
     virtual void DrawRect(CVector2D position, CVector2D size, CRGBA color) = 0;
     virtual void DrawString(std::string text, CVector2D position, CRGBA color, eFontAlignment align) = 0;
     virtual void DrawRectWithString(std::string text, CVector2D pos, CVector2D boxSize, CRGBA boxColor, CRGBA textColor, eFontAlignment align) = 0;
@@ -58,7 +44,6 @@ public:
     virtual void SetFontScale(float sx, float sy) = 0;
     virtual CVector2D GetFontScale() = 0;
     virtual void ResetFontScale() = 0;
-    // 1.3+
     virtual void AddOnVehicleRenderBefore(std::function<void(void*)> fn) = 0;
     virtual void AddOnVehicleRenderAfter(std::function<void(void*)> fn) = 0;
     virtual void AddOnUpdate(std::function<void()> fn) = 0;
@@ -87,11 +72,11 @@ void Branding::Init()
     menuVSL = reinterpret_cast<IMenuVSL*>(g_menuVSL);
     if (!menuVSL)
     {
-        Log::Error("MenuVSL not available — install libMenuVSL for 3D HQ logo + menu branding");
+        Log::Info("Branding: MenuVSL not installed — menu uses GXT/notifications only (SAADOX-safe)");
         return;
     }
 
-    Log::Info("Branding: MenuVSL bound — HQ world logo + menu logo enabled");
+    Log::Info("Branding: MenuVSL bound — HQ world logo + menu logo + panel enabled");
 
     // Load optional official logo PNG from config folder
     if (!g_LogoTried)
@@ -111,10 +96,11 @@ void Branding::Init()
         }
     }
 
-    // Draw every frame through MenuVSL render path (correct time for fonts/sprites)
+    // Draw every frame through MenuVSL render path
     menuVSL->AddOnRender([]() {
         Branding::DrawHQWorldLogo();
         Branding::DrawMenuLogo();
+        Branding::DrawMenuPanel();
     });
 }
 
@@ -122,23 +108,14 @@ void Branding::DrawHQWorldLogo()
 {
     if (!menuVSL) return;
 
-    // Same pattern as Danilo PD bases: world text above the HQ position
     CVector pos(
         SecretServiceHQ::m_HQPosition.x,
         SecretServiceHQ::m_HQPosition.y,
         SecretServiceHQ::m_HQPosition.z + 1.2f
     );
 
-    // Only draw when player is somewhat near (save work + match Danilo distance gate)
-    if (!SecretServiceHQ::m_PlayerNearHQ)
-    {
-        // Still show from farther away for visibility (50m)
-        // IsPlayerNearHQ is 8m — use a soft check via last known near OR always show
-    }
-
     menuVSL->SetDrawWithFixedScale(false);
 
-    // Main title (gold)
     menuVSL->DrawWorldText(
         "~y~SECRET SERVICE",
         pos,
@@ -146,7 +123,6 @@ void Branding::DrawHQWorldLogo()
         ALIGN_CENTER
     );
 
-    // Subtitle slightly lower
     CVector pos2 = pos;
     pos2.z -= 0.35f;
     menuVSL->DrawWorldText(
@@ -166,7 +142,6 @@ void Branding::DrawMenuLogo()
 
     menuVSL->SetDrawWithFixedScale(true);
 
-    // Top floating header bar (always when menu or notification active)
     const float barX = 40.0f;
     const float barY = 20.0f;
     const float barW = 320.0f;
@@ -178,7 +153,6 @@ void Branding::DrawMenuLogo()
         CRGBA(10, 15, 30, 220)
     );
 
-    // Optional PNG logo on the left
     if (g_LogoSprite.m_pTexture)
     {
         menuVSL->DrawSprite(
@@ -203,7 +177,6 @@ void Branding::DrawMenuLogo()
         );
     }
 
-    // Small status line
     std::string status = Mod::m_IsAgent
         ? (Mod::m_Enabled ? "~g~ON DUTY" : "~w~OFF DUTY")
         : "~r~NOT RECRUITED";
@@ -213,4 +186,79 @@ void Branding::DrawMenuLogo()
         CRGBA(255, 255, 255, 255),
         ALIGN_LEFT
     );
+}
+
+void Branding::DrawMenuPanel()
+{
+    if (!menuVSL) return;
+    if (!Menu::m_Visible || Menu::m_State == MenuState::Closed) return;
+
+    menuVSL->SetDrawWithFixedScale(true);
+
+    const float menuX = Menu::m_MenuX;
+    const float menuY = Menu::m_MenuY;
+    const float itemW = Menu::m_ItemWidth;
+    const float itemH = Menu::m_ItemHeight;
+    const size_t n = Menu::m_Items.size();
+
+    float panelHeight = 60.0f + (n * (itemH + 6.0f));
+
+    // Background panel
+    menuVSL->DrawRect(
+        CVector2D(menuX - 10.0f, menuY - 40.0f),
+        CVector2D(itemW + 20.0f, panelHeight),
+        CRGBA(15, 20, 30, 230)
+    );
+
+    // Title
+    std::string title = "SECRET SERVICE";
+    if (Menu::m_State == MenuState::Recruitment) title = "RECRUITMENT";
+    else if (Menu::m_State == MenuState::Career) title = "CAREER PROFILE";
+
+    menuVSL->DrawString(
+        "~y~" + title,
+        CVector2D(menuX, menuY - 28.0f),
+        CRGBA(255, 215, 0, 255),
+        ALIGN_LEFT
+    );
+
+    // Items
+    for (size_t i = 0; i < n; i++)
+    {
+        float y = menuY + (i * (itemH + 6.0f));
+        bool enabled = Menu::m_Items[i].enabled;
+
+        menuVSL->DrawRect(
+            CVector2D(menuX, y),
+            CVector2D(itemW, itemH),
+            enabled ? CRGBA(30, 45, 70, 255) : CRGBA(40, 40, 40, 180)
+        );
+
+        std::string label = Menu::m_Items[i].label;
+        // Prefix colour code for readability
+        std::string coloured = enabled ? ("~w~" + label) : ("~s~" + label);
+
+        menuVSL->DrawString(
+            coloured,
+            CVector2D(menuX + 12.0f, y + 14.0f),
+            CRGBA(255, 255, 255, 255),
+            ALIGN_LEFT
+        );
+    }
+
+    // Notification strip (when active while menu open)
+    if (!Menu::m_NotificationText.empty())
+    {
+        menuVSL->DrawRect(
+            CVector2D(40.0f, 40.0f),
+            CVector2D(400.0f, 50.0f),
+            CRGBA(0, 0, 0, 200)
+        );
+        menuVSL->DrawString(
+            "~w~" + Menu::m_NotificationText,
+            CVector2D(50.0f, 52.0f),
+            CRGBA(255, 255, 255, 255),
+            ALIGN_LEFT
+        );
+    }
 }
