@@ -2,47 +2,41 @@
 
 Complete government-protection career simulation mod for **GTA San Andreas Android** (v2.00).
 
-## Current status (v0.1.4)
+## Current status (v0.1.5)
 
 - Stable load (CLEO deferred until player is defined — Danilo ModPolicia pattern)
-- **HQ at LS City Hall** — same style as Mod Policia duty station:
-  - Red sphere + map blip
-  - **Duty pickup model 1247** (star / bribegold — TXD-replaceable for USSS seal)
-- **Recruitment: Accept / Decline**
-  - Walk into the red marker → welcome prompt
-  - **Accept:** phone widget (widget 37) or top-left tap
-  - **Decline:** walk away from the marker
-- Persistent agent profile
-- Duty toggle (after join) via phone widget
-- **Menu + logo**
-  - With **MenuVSL**: full drawn menu panel + header logo (`ss_logo.png`)
-  - Without MenuVSL: SAADOX-safe text/GXT fallback (core still works)
+- **HQ at LS City Hall** — red sphere + map blip + floating duty pickup (model 1247 star)
+- **Recruitment: Accept / Decline** (phone widget or walk away)
+- Persistent agent profile + duty toggle
+- **Native drawn menu** — uses the game’s own `CSprite2d` / `CFont`  
+  (same draw path MenuVSL uses internally). **No MenuVSL required.**  
+  Designed to display correctly with **SAADOX** and other graphics packs.
+- Danilo-style on-screen text (FXT with colour codes)
 
-## Logo setup
+## Why not MenuVSL?
 
-1. Rename your logo file to **`ss_logo.png`** (if it still has a random name in `assets/`).
-2. Copy it on-device to:
-   `.../AML/SecretService/assets/ss_logo.png`
-3. Install [MenuVSL](https://github.com/Danilo1301/GTASA_libMenuVSL/releases) for the drawn menu + logo.
+Mod Policia only *required* MenuVSL from **1.6.3** onward.  
+1.6.2-style core flow does not need it. We draw with the same engine functions MenuVSL wraps, so the menu should stay visible under SAADOX without an extra menu plugin.
+
+MenuVSL remains **optional** (extra world text / logo helpers only).
 
 ## Install
 
 1. `libSecretService.so` → game `mods` folder (AML)
-2. Optional CLEO:
+2. CLEO (recommended):
    - Compile `cleo/SecretService.txt` → `SecretService.csa`
-   - Copy `SecretService.csa` **and** `cleo/SecretService.fxt` into your CLEO folder  
-     (FXT gives proper on-screen welcome / accept / decline text)
-3. Optional: MenuVSL for full menu UI + logo
+   - Copy `SecretService.csa` **and** `cleo/SecretService.fxt` into your CLEO folder
+3. Optional logo: copy `ss_logo.png` to `AML/SecretService/assets/ss_logo.png`
 
 Required: AML 1.3+, CLEO 2.0.1.x, SAUtils 1.6, GTA SA Android **2.00**
 
-## How recruitment works
+## How to use
 
-1. Spawn / load game
-2. Go to **Los Santos City Hall** (map blip / red checkpoint + floating duty pickup)
+1. Load the game
+2. Go to **Los Santos City Hall** (map blip / red checkpoint)
 3. Stand in the marker → welcome message
-4. **Accept** with the **phone widget**, or **Decline** by leaving the marker
-5. After accept, profile is saved; use phone widget again later for duty toggle / menu
+4. **Accept** with the **phone widget**, or **Decline** by leaving
+5. After join: phone widget / top-left tap opens the Secret Service menu
 
 ## Technical
 
@@ -53,10 +47,10 @@ Required: AML 1.3+, CLEO 2.0.1.x, SAUtils 1.6, GTA SA Android **2.00**
 | CLEO | 2.0.1.10+ |
 | Language | C++17 |
 | Arch | ARM32 (armeabi-v7a) |
-| HQ visual | CREATE_PICKUP 1247 type 6 (star; TXD for logo) |
-| Menu | Built-in logic + optional MenuVSL drawing |
-| Logo | `AML/SecretService/assets/ss_logo.png` |
+| HQ visual | CREATE_PICKUP 1247 type 6 |
+| Menu | Native CSprite2d + CFont (SAADOX-safe) |
+| MenuVSL | Optional only |
 
-Reference architecture: Danilo1301 GTASA_libModPolicia **1.6.2-style**
+Reference: Danilo1301 GTASA_libModPolicia 1.6.2-style core + MenuVSL symbol path for drawing.
 
 **Author:** Progress (Ola Digital World / DealTree)
