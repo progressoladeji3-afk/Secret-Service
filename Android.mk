@@ -11,7 +11,9 @@ LOCAL_SRC_FILES  := main.cpp \
                     Utils/Log.cpp \
                     Utils/Input.cpp \
                     Utils/Config.cpp \
-                    Utils/CleoFunctions.cpp
+                    Utils/CleoFunctions.cpp \
+                    include/mod/logger.cpp \
+                    include/mod/config.cpp
 
 LOCAL_LDLIBS     := -llog -ldl
 LOCAL_C_INCLUDES := $(LOCAL_PATH) \
