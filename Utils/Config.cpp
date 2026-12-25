@@ -7,7 +7,8 @@
 #include <mod/amlmod.h>
 
 static std::string g_ConfigFolder;
-static int g_LogoModelId = 1226;
+// Default 1247 = bribegold 3D star pickup (good shape for USSS TXD replace)
+static int g_LogoModelId = 1247;
 
 void SSConfig::MakePaths()
 {
@@ -20,12 +21,11 @@ void SSConfig::Load()
 {
     Log::Info("SSConfig::Load()");
 
-    // Simple key=value from settings.ini (optional)
     std::string path = g_ConfigFolder + "/settings.ini";
     std::ifstream f(path);
     if (!f.is_open())
     {
-        Log::Info("No settings.ini — using defaults (LogoModelId=1226)");
+        Log::Info("No settings.ini — default LogoModelId=1247 (star pickup)");
         return;
     }
 
@@ -37,7 +37,6 @@ void SSConfig::Load()
         if (eq == std::string::npos) continue;
         std::string key = line.substr(0, eq);
         std::string val = line.substr(eq + 1);
-        // trim
         while (!key.empty() && (key.back() == ' ' || key.back() == '\t')) key.pop_back();
         while (!val.empty() && (val.front() == ' ' || val.front() == '\t')) val.erase(val.begin());
 
