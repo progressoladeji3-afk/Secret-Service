@@ -15,6 +15,17 @@ int Menu::m_NotificationTimer = 0;
 
 static IWindow* g_ActiveWindow = nullptr;
 
+// Shared window chrome — deep navy + gold (USSS feel)
+static void StyleWindow(IWindow* win, const char* title, float y = 120.0f)
+{
+    win->m_Title = title;
+    win->m_Width = 460.0f;
+    win->m_Position = CVector2D(180, y);
+    win->m_TitleBackgroundColor = CRGBA(12, 28, 72, 255);      // deep navy
+    win->m_ItemBackgroundColor = CRGBA(8, 14, 32, 200);
+    win->m_MaxItemsPerPage = 10;
+}
+
 void Menu::Init()
 {
     Log::Info("Menu::Init() — MenuVSL window menus");
@@ -61,7 +72,7 @@ void Menu::ShowNotification(const std::string& text, int durationMs)
 
     IMenuVSL* mv = reinterpret_cast<IMenuVSL*>(Branding::GetMenuVSL());
     if (mv)
-        mv->ShowPopup("SECRET SERVICE", text, CVector2D(200, 120), durationMs);
+        mv->ShowPopup("SECRET SERVICE", text, CVector2D(200, 100), durationMs);
 }
 
 void Menu::OpenRecruitment()
@@ -81,17 +92,16 @@ void Menu::OpenRecruitment()
     Menu::m_State = MenuState::Recruitment;
     Menu::m_Visible = true;
 
-    win->m_Title = "SECRET SERVICE";
-    win->m_Width = 420.0f;
-    win->m_Position = CVector2D(200, 160);
-    win->m_TitleBackgroundColor = CRGBA(20, 40, 90, 255);
+    StyleWindow(win, "SECRET SERVICE", 140.0f);
     win->m_ShowBackButton = false;
 
-    win->AddText("~y~United States Secret Service", CRGBA(255, 215, 0));
-    win->AddText("~w~Protect and serve. Join as Junior Agent?", CRGBA(220, 220, 220));
-    win->AddText(" ", CRGBA(255, 255, 255));
+    // Short lines so MenuVSL does not clip / stack text
+    win->AddText("~y~U.S. SECRET SERVICE", CRGBA(255, 215, 0));
+    win->AddText("~w~Protect. Serve. Defend.", CRGBA(210, 220, 240));
+    win->AddText("~w~Join as Junior Agent?", CRGBA(230, 230, 230));
 
-    auto* accept = win->AddButton("~g~> Accept — become Junior Agent", CRGBA(80, 200, 80));
+    auto* accept = win->AddButton("~g~ACCEPT — JOIN", CRGBA(40, 180, 90));
+    accept->m_DrawTextAtCenter = true;
     accept->onClick = [win]() {
         win->SetToBeRemoved();
         g_ActiveWindow = nullptr;
@@ -100,7 +110,8 @@ void Menu::OpenRecruitment()
         SecretServiceHQ::AcceptRecruitment();
     };
 
-    auto* decline = win->AddButton("~r~X Decline", CRGBA(200, 80, 80));
+    auto* decline = win->AddButton("~r~DECLINE", CRGBA(190, 60, 60));
+    decline->m_DrawTextAtCenter = true;
     decline->onClick = [win]() {
         win->SetToBeRemoved();
         g_ActiveWindow = nullptr;
@@ -110,7 +121,7 @@ void Menu::OpenRecruitment()
     };
 
     Log::Info("Menu::OpenRecruitment (MenuVSL window)");
-    CleoFunctions::SHOW_TEXT_BOX("SS_WEL");
+    // Do NOT also SHOW_TEXT_BOX here — was causing double text / overlap
 }
 
 void Menu::OpenMain()
@@ -130,16 +141,16 @@ void Menu::OpenMain()
     Menu::m_State = MenuState::Main;
     Menu::m_Visible = true;
 
-    win->m_Title = "SECRET SERVICE";
-    win->m_Width = 420.0f;
-    win->m_Position = CVector2D(200, 140);
-    win->m_TitleBackgroundColor = CRGBA(20, 40, 90, 255);
+    StyleWindow(win, "SECRET SERVICE HQ", 110.0f);
     win->m_ShowBackButton = false;
 
     if (!Mod::m_IsAgent)
     {
-        win->AddText("~w~You are not yet an agent.", CRGBA(200, 200, 200));
-        auto* join = win->AddButton("~g~> Join the Secret Service", CRGBA(80, 200, 80));
+        win->AddText("~w~Status: ~r~CIVILIAN", CRGBA(200, 200, 200));
+        win->AddText("~w~Report to LS City Hall to enlist.", CRGBA(180, 190, 210));
+
+        auto* join = win->AddButton("~g~JOIN THE SERVICE", CRGBA(40, 180, 90));
+        join->m_DrawTextAtCenter = true;
         join->onClick = [win]() {
             Mod::JoinAgency();
             win->SetToBeRemoved();
@@ -151,12 +162,19 @@ void Menu::OpenMain()
     }
     else
     {
-        win->AddText("~y~Rank: ~w~" + AgentProfile::GetRankName(), CRGBA(255, 255, 255));
+        std::string rankLine = "~y~RANK  ~w~" + AgentProfile::GetRankName();
+        win->AddText(rankLine, CRGBA(255, 255, 255));
+
+        std::string dutyLine = Mod::m_Enabled
+            ? "~g~STATUS  ON DUTY"
+            : "~w~STATUS  OFF DUTY";
+        win->AddText(dutyLine, CRGBA(230, 230, 230));
 
         std::string dutyLabel = Mod::m_Enabled
-            ? "~r~> Go OFF duty"
-            : "~g~> Go ON duty";
-        auto* duty = win->AddButton(dutyLabel, CRGBA(255, 255, 255));
+            ? "~r~GO OFF DUTY"
+            : "~g~GO ON DUTY";
+        auto* duty = win->AddButton(dutyLabel, CRGBA(255, 215, 0));
+        duty->m_DrawTextAtCenter = true;
         duty->onClick = [win]() {
             Mod::ToggleDuty(!Mod::m_Enabled);
             win->SetToBeRemoved();
@@ -166,18 +184,20 @@ void Menu::OpenMain()
             Menu::OpenMain();
         };
 
-        auto* career = win->AddButton("~w~> Career profile", CRGBA(255, 255, 255));
+        auto* career = win->AddButton("~w~CAREER PROFILE", CRGBA(200, 210, 230));
+        career->m_DrawTextAtCenter = true;
         career->onClick = [win]() {
             win->SetToBeRemoved();
             g_ActiveWindow = nullptr;
             Menu::OpenCareer();
         };
 
-        win->AddText("~s~  Assignments (soon)", CRGBA(140, 140, 140));
-        win->AddText("~s~  Radio (soon)", CRGBA(140, 140, 140));
+        win->AddText("~s~Assignments — coming soon", CRGBA(120, 130, 150));
+        win->AddText("~s~Radio — coming soon", CRGBA(120, 130, 150));
     }
 
-    auto* closeBtn = win->AddButton("~w~X Close", CRGBA(180, 180, 180));
+    auto* closeBtn = win->AddButton("~w~CLOSE", CRGBA(150, 155, 170));
+    closeBtn->m_DrawTextAtCenter = true;
     closeBtn->onClick = [win]() {
         win->SetToBeRemoved();
         g_ActiveWindow = nullptr;
@@ -200,17 +220,16 @@ void Menu::OpenCareer()
     Menu::m_State = MenuState::Career;
     Menu::m_Visible = true;
 
-    win->m_Title = "CAREER PROFILE";
-    win->m_Width = 420.0f;
-    win->m_Position = CVector2D(200, 140);
-    win->m_TitleBackgroundColor = CRGBA(20, 40, 90, 255);
+    StyleWindow(win, "CAREER FILE", 120.0f);
     win->m_ShowBackButton = true;
 
-    win->AddText("~y~Rank: ~w~" + AgentProfile::GetRankName(), CRGBA(255, 255, 255));
-    win->AddText("~w~Reputation: " + std::to_string(AgentProfile::m_Reputation), CRGBA(220, 220, 220));
-    win->AddText("~w~Protections: " + std::to_string(AgentProfile::m_SuccessfulProtections), CRGBA(220, 220, 220));
+    win->AddText("~y~Rank", CRGBA(255, 215, 0));
+    win->AddText("~w~" + AgentProfile::GetRankName(), CRGBA(255, 255, 255));
+    win->AddText("~y~Reputation  ~w~" + std::to_string(AgentProfile::m_Reputation), CRGBA(220, 220, 230));
+    win->AddText("~y~Protections  ~w~" + std::to_string(AgentProfile::m_SuccessfulProtections), CRGBA(220, 220, 230));
 
-    auto* back = win->AddButton("~w~< Back", CRGBA(200, 200, 200));
+    auto* back = win->AddButton("~w~BACK", CRGBA(180, 190, 210));
+    back->m_DrawTextAtCenter = true;
     back->onClick = [win]() {
         win->SetToBeRemoved();
         g_ActiveWindow = nullptr;
@@ -218,5 +237,4 @@ void Menu::OpenCareer()
     };
 
     Log::Info("Menu::OpenCareer (MenuVSL window)");
-    CleoFunctions::SHOW_TEXT_BOX("SS_CARE");
 }
