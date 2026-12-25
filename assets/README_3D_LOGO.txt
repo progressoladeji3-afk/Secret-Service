@@ -1,32 +1,35 @@
-SECRET SERVICE — 3D HQ LOGO (no MenuVSL)
-=========================================
+SECRET SERVICE — HQ DUTY PICKUP (Danilo ModPolicia style)
+=========================================================
 
-The mod places a REAL 3D world object at LS City Hall (next to the red marker).
+The HQ marker at LS City Hall uses the SAME system as Mod Policia duty:
 
-DEFAULT
--------
-Model ID 1226 (vanilla SA bollard / pedestal-style prop).
-Always works — no extra files needed.
+  CREATE_PICKUP model 1210, type 6
 
-CUSTOM SECRET SERVICE SEAL / LOGO
----------------------------------
-1. Install your custom .dff + .txd with a free model ID (e.g. via modloader / IMG tool).
-2. Create file:
-   <AML config>/SecretService/settings.ini
+That is the classic floating + spinning pickup you see at the police
+department in Mod Policia 1.6.2 (and later).
 
-   Contents:
-   LogoModelId=YOUR_MODEL_ID
+WHAT YOU SEE IN-GAME
+--------------------
+- Red checkpoint sphere
+- Map blip
+- Floating, rotating duty pickup (model 1210) inside the marker
 
-   Example:
-   LogoModelId=18631
+No MenuVSL. No custom DFF required for this.
 
-3. Restart the game. Log should show:
-   REQUEST_MODEL logo 18631
-   HQ logo object handle ...
-   3D HQ logo object created and frozen in place
+WHY 1210?
+---------
+Mod Policia uses:
+  Duty       = 1210
+  Equipment  = 1242
+  Partner    = 1314
 
-Notes
------
-- No MenuVSL required.
-- Object is frozen so it does not fall or despawn easily.
-- If CREATE_OBJECT fails, check the model ID is valid and the DFF is installed.
+We use 1210 so Secret Service HQ matches the duty-station feel.
+
+LATER: REAL USSS SEAL
+---------------------
+When you have a custom DFF+TXD of the US Secret Service star badge:
+1. Install it under a free object/pickup model ID (IMG + TXD tools)
+2. We can switch m_PickupModelId (or add settings.ini override)
+3. Same float+spin behavior if used as a pickup, or CREATE_OBJECT if preferred
+
+For now: pure Danilo duty pickup. Rebuild libSecretService.so and test.
