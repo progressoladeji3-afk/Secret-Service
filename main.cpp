@@ -6,6 +6,10 @@
 #include <mod/logger.h>
 #include <mod/config.h>
 
+#include <dlfcn.h>
+#include <string>
+#include <vector>
+
 #include "Utils/Log.h"
 #include "Utils/Config.h"
 #include "Mod.h"
@@ -18,6 +22,10 @@ cleo_ifs_t* cleo = NULL;
 // SAUtils (optional)
 #include "isautils.h"
 ISAUtils* sautils = NULL;
+
+// Minimal game type stubs (full SDK not needed for skeleton)
+struct CVector2D { float x, y; };
+class CCamera;
 
 // ---------------------------------------
 
@@ -95,9 +103,9 @@ extern "C" void OnModLoad()
     cfg->Bind("GitHub", "", "About")->SetString("https://github.com/progressoladeji3-afk/Secret-Service"); cfg->ClearLast();
     cfg->Save();
 
-    // Interfaces
-    LoadInterface(&cleo, "CLEO");
-    LoadInterface(&sautils, "SAUtils");
+    // Interfaces (GetInterface is provided by AML interface.h)
+    cleo = (cleo_ifs_t*)GetInterface("CLEO");
+    sautils = (ISAUtils*)GetInterface("SAUtils");
 
     if (!cleo)
     {

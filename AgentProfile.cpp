@@ -26,7 +26,7 @@ static const char* RankNames[] = {
 
 void AgentProfile::Load()
 {
-    std::string path = Config::GetConfigFolder() + "/agent_profile.ini";
+    std::string path = SSConfig::GetConfigFolder() + "/agent_profile.ini";
 
     std::ifstream file(path);
     if (!file.is_open())
@@ -61,7 +61,7 @@ void AgentProfile::Load()
 
 void AgentProfile::Save()
 {
-    std::string path = Config::GetConfigFolder() + "/agent_profile.ini";
+    std::string path = SSConfig::GetConfigFolder() + "/agent_profile.ini";
 
     std::ofstream file(path);
     if (!file.is_open())
