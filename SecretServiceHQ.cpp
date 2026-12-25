@@ -6,20 +6,18 @@
 #include "Utils/CleoFunctions.h"
 #include "Utils/Input.h"
 #include "Utils/Config.h"
+#include "Utils/Branding.h"
 
 bool SecretServiceHQ::m_Initialized = false;
 Vec3 SecretServiceHQ::m_HQPosition = { 1481.0f, -1771.0f, 18.8f };
 int SecretServiceHQ::m_MarkerHandle = 0;
 int SecretServiceHQ::m_SphereHandle = 0;
 int SecretServiceHQ::m_DutyPickup = 0;
-// 1247 = bribegold — vanilla 3D STAR pickup (same size class as 1210 briefcase)
-// Texture-only TXD replace = USSS logo on a star shape. Keeps float+spin.
 int SecretServiceHQ::m_PickupModelId = 1247;
 bool SecretServiceHQ::m_PlayerNearHQ = false;
 bool SecretServiceHQ::m_RecruitmentOpen = false;
 RecruitState SecretServiceHQ::m_RecruitState = RecruitState::None;
 
-// Spawn slightly below sphere center so the floating pickup sits IN the marker middle
 static const float PICKUP_Z_OFFSET = -0.95f;
 
 static int s_NearTimer = 0;
@@ -41,17 +39,14 @@ void SecretServiceHQ::Init()
     m_RecruitmentOpen = false;
     s_PickupModelRequested = false;
 
-    // Prefer settings override if present, else star 1247
     int fromCfg = SSConfig::GetLogoModelId();
-    // GetLogoModelId default was 1226 (bollard). Treat 1226 as "use star default".
     if (fromCfg > 0 && fromCfg != 1226)
         m_PickupModelId = fromCfg;
     else
         m_PickupModelId = 1247;
 
     Log::Info("HQ pickup model ID: " + std::to_string(m_PickupModelId) +
-              " (1247=star bribegold; replace TXD for USSS logo) Z offset=" +
-              std::to_string(PICKUP_Z_OFFSET));
+              " (1247=star) Z offset=" + std::to_string(PICKUP_Z_OFFSET));
 }
 
 bool SecretServiceHQ::IsWaitingForRecruitChoice()
@@ -98,27 +93,12 @@ void SecretServiceHQ::Update(int dt)
 
         if (m_RecruitState == RecruitState::WaitingChoice)
         {
-            s_PromptRepeatTimer += dt;
-            if (s_PromptRepeatTimer > 4000)
-            {
-                s_PromptRepeatTimer = 0;
-                CleoFunctions::SHOW_TEXT_BOX("SS_ACC");
-                Log::Info("Recruitment: still waiting — phone widget = ACCEPT, walk away = DECLINE");
-            }
-
+            // Phone widget still works as alternate accept
             s_WidgetCooldown += dt;
             if (s_WidgetCooldown > 350 && CleoFunctions::IS_WIDGET_PRESSED(37))
             {
                 s_WidgetCooldown = 0;
                 AcceptRecruitment();
-            }
-
-            if (Input::WasTouchJustReleased())
-            {
-                float tx = Input::GetTouchX();
-                float ty = Input::GetTouchY();
-                if (tx < 150.0f && ty < 150.0f)
-                    AcceptRecruitment();
             }
         }
     }
@@ -128,7 +108,10 @@ void SecretServiceHQ::Update(int dt)
         s_PromptRepeatTimer = 0;
 
         if (m_RecruitState == RecruitState::WaitingChoice)
+        {
+            // Left marker — close menu if open, mark declined
             DeclineRecruitment();
+        }
         else if (m_RecruitState == RecruitState::Declined)
             m_RecruitState = RecruitState::None;
 
@@ -149,8 +132,6 @@ void SecretServiceHQ::CreateMarker()
         Log::Info("HQ sphere handle (raw): " + std::to_string(h));
         if (h != 0)
             m_SphereHandle = h;
-        else
-            Log::Error("HQ sphere create returned 0");
     }
 
     if (m_MarkerHandle == 0)
@@ -160,8 +141,6 @@ void SecretServiceHQ::CreateMarker()
         Log::Info("HQ blip handle (raw): " + std::to_string(h));
         if (h != 0)
             m_MarkerHandle = h;
-        else
-            Log::Error("HQ blip create returned 0");
     }
 
     Log::Info("HQ at City Hall: " +
@@ -188,7 +167,6 @@ void SecretServiceHQ::UpdateDutyPickup(int dt)
         {
             m_SphereHandle = CleoFunctions::CREATE_SPHERE(
                 m_HQPosition.x, m_HQPosition.y, m_HQPosition.z, 1.5f);
-            Log::Info("HQ sphere (pickup path): " + std::to_string(m_SphereHandle));
         }
 
         if (m_DutyPickup == 0)
@@ -214,9 +192,7 @@ void SecretServiceHQ::UpdateDutyPickup(int dt)
                     m_DutyPickup = CleoFunctions::CREATE_PICKUP(
                         m_PickupModelId, 6, px, py, pz);
                     Log::Info("HQ pickup created model=" + std::to_string(m_PickupModelId) +
-                              " at (" + std::to_string(px) + ", " +
-                              std::to_string(py) + ", " + std::to_string(pz) +
-                              ") handle=" + std::to_string(m_DutyPickup));
+                              " handle=" + std::to_string(m_DutyPickup));
                     if (m_DutyPickup != 0)
                         CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(m_PickupModelId);
                     else
@@ -226,9 +202,7 @@ void SecretServiceHQ::UpdateDutyPickup(int dt)
                     }
                 }
                 else
-                {
                     CleoFunctions::REQUEST_MODEL(m_PickupModelId);
-                }
             }
         }
     }
@@ -239,7 +213,6 @@ void SecretServiceHQ::UpdateDutyPickup(int dt)
             CleoFunctions::DESTROY_PICKUP(m_DutyPickup);
             m_DutyPickup = 0;
             s_PickupModelRequested = false;
-            Log::Info("HQ pickup destroyed (player far)");
         }
     }
 }
@@ -275,7 +248,6 @@ bool SecretServiceHQ::IsPlayerNearHQ()
         return false;
 
     CVector playerPos = CleoFunctions::GET_PLAYER_POSITION();
-
     if (playerPos.x == 0.0f && playerPos.y == 0.0f && playerPos.z == 0.0f)
         return false;
 
@@ -297,10 +269,16 @@ void SecretServiceHQ::OpenRecruitmentPrompt()
     s_PromptRepeatTimer = 0;
     s_WidgetCooldown = 0;
 
-    CleoFunctions::SHOW_TEXT_BOX("SS_WEL");
-    Menu::ShowNotification("SECRET SERVICE — Accept: phone widget | Decline: walk away");
+    // Full elegant MenuVSL window if available; else GXT only
+    if (Branding::HasMenuVSL())
+        Menu::OpenRecruitment();
+    else
+    {
+        CleoFunctions::SHOW_TEXT_BOX("SS_WEL");
+        Menu::ShowNotification("SECRET SERVICE — Accept: phone widget | Decline: walk away");
+    }
 
-    Log::Info("Recruitment prompt opened — ACCEPT = phone widget (37) or top-left tap; DECLINE = leave marker");
+    Log::Info("Recruitment prompt opened");
 }
 
 void SecretServiceHQ::AcceptRecruitment()
@@ -312,9 +290,9 @@ void SecretServiceHQ::AcceptRecruitment()
     m_RecruitmentOpen = false;
 
     Log::Info("Recruitment: ACCEPTED");
+    Menu::Close();
     CleoFunctions::SHOW_TEXT_BOX("SS_YES");
     Menu::ShowNotification("Welcome to the Secret Service, Agent.");
-
     Mod::JoinAgency();
 }
 
@@ -326,6 +304,6 @@ void SecretServiceHQ::DeclineRecruitment()
     m_RecruitmentOpen = false;
 
     Log::Info("Recruitment: DECLINED (left marker)");
+    Menu::Close();
     CleoFunctions::SHOW_TEXT_BOX("SS_NO");
-    Menu::ShowNotification("Recruitment declined.");
 }
