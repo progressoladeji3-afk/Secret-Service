@@ -5,6 +5,7 @@
 #include "../Utils/Log.h"
 #include "../Utils/Input.h"
 #include "../Utils/CleoFunctions.h"
+#include "../Utils/Branding.h"
 
 MenuState Menu::m_State = MenuState::Closed;
 std::vector<MenuItem> Menu::m_Items;
@@ -43,6 +44,12 @@ void Menu::Update(int dt)
 
 void Menu::Draw()
 {
+    // When MenuVSL is present, Branding::DrawMenuPanel draws the full UI via AddOnRender.
+    // Built-in Draw path is a no-op stub (kept for future native CSprite2d work).
+    if (Branding::HasMenuVSL())
+        return;
+
+    // Fallback: no visual panel without MenuVSL — notifications still show via GXT.
     if (!m_NotificationText.empty())
     {
         Draw::DrawRect(40.0f, 40.0f, 400.0f, 50.0f, 0, 0, 0, 200);
@@ -80,14 +87,13 @@ void Menu::OpenMain()
     Log::Info("Menu::OpenMain");
     m_NotificationText = "SS Menu open";
     m_NotificationTimer = 2500;
-    // Visible in-game feedback (GXT key)
     CleoFunctions::SHOW_TEXT_BOX("HELP16");
 
-    // Until real 2D UI exists: cycle duty if already an agent
-    if (Mod::m_IsAgent)
+    // Without drawn menu: cycle duty if already an agent (keeps usability)
+    if (!Branding::HasMenuVSL() && Mod::m_IsAgent)
     {
         Mod::ToggleDuty(!Mod::m_Enabled);
-        Log::Info("Menu shortcut: toggled duty (draw still stubbed)");
+        Log::Info("Menu shortcut: toggled duty (no MenuVSL — text-only mode)");
     }
 }
 
