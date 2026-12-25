@@ -5,9 +5,13 @@
 enum class MenuState
 {
     Closed,
-    Main,
-    Recruitment,
-    Career,
+    Main,           // CAREER COMMAND hub
+    Recruitment,    // RECRUITMENT CENTER
+    Profile,        // CAREER PROFILE
+    Assignment,     // ACTIVE ASSIGNMENT
+    Radio,          // RADIO & DISPATCH
+    DeptServices,   // DEPARTMENT SERVICES
+    AgentCommands,  // AGENT COMMANDS
     Notification
 };
 
@@ -21,13 +25,22 @@ public:
 
     static void Init();
     static void Update(int dt);
-    static void Draw(); // no-op when MenuVSL handles windows
+    static void Draw();
 
-    static void OpenMain();
-    static void OpenRecruitment();
-    static void OpenCareer();
+    // Screens (match mockup)
+    static void OpenMain();           // CAREER COMMAND
+    static void OpenRecruitment();    // RECRUITMENT CENTER
+    static void OpenProfile();        // CAREER PROFILE
+    static void OpenAssignment();     // ACTIVE ASSIGNMENT
+    static void OpenRadio();          // RADIO & DISPATCH
+    static void OpenDeptServices();   // DEPARTMENT SERVICES
+    static void OpenAgentCommands();  // AGENT COMMANDS
+
     static void Close();
     static void ShowNotification(const std::string& text, int durationMs = 3000);
+
+    // Back-compat alias
+    static void OpenCareer() { OpenProfile(); }
 
 private:
     static void CloseActiveWindow();
