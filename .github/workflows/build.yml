@@ -25,18 +25,23 @@ jobs:
           mkdir -p include/mod
           git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git /tmp/AML
           cp -r /tmp/AML/mod/* include/mod/
-          # Also expose as <mod/...> from include root
           echo "AML headers ready"
 
       - name: Download CLEO header
         run: |
-          # Use RUSJJ_CLEO_MOD branch — main branch header is incomplete (missing ICLEO / eGameIdent)
-          curl -L -o include/cleo.h https://raw.githubusercontent.com/AndroidModLoader/GTA_CLEOMod/RUSJJ_CLEO_MOD/cleo.h
+          git clone --depth 1 -b RUSJJ_CLEO_MOD https://github.com/AndroidModLoader/GTA_CLEOMod.git /tmp/CLEO
+          cp /tmp/CLEO/cleo.h include/cleo.h
+          # Sanity check: must be C++, not HTML/XML
+          head -3 include/cleo.h
+          grep -q "cleo_ifs_t" include/cleo.h
           echo "cleo.h ready"
 
       - name: Download SAUtils header
         run: |
-          curl -L -o include/isautils.h https://raw.githubusercontent.com/AndroidModLoader/SAUtils/main/isautils.h
+          git clone --depth 1 https://github.com/AndroidModLoader/SAUtils.git /tmp/SAUtils
+          cp /tmp/SAUtils/isautils.h include/isautils.h
+          head -3 include/isautils.h
+          grep -q "ISAUtils" include/isautils.h
           echo "isautils.h ready"
 
       - name: List include structure
