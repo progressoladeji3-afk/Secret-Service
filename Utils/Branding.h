@@ -1,15 +1,15 @@
 #pragma once
 
-// Optional MenuVSL branding: 3D HQ label + menu logo + full menu panel.
-// When MenuVSL is not installed the mod still runs (SAADOX-safe);
-// menu falls back to GXT / notification text only.
+// MenuVSL branding: logo texture, HQ world text, status bar.
+// Requires MenuVSL installed.
 
 class Branding
 {
 public:
     static void Init();
-    static void DrawHQWorldLogo();
-    static void DrawMenuLogo();
-    static void DrawMenuPanel();   // full item list when Menu is visible
     static bool HasMenuVSL();
+    static void* GetMenuVSL(); // IMenuVSL*
+
+    static void DrawHQWorldLogo();
+    static void DrawStatusBar();
 };
