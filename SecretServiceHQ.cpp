@@ -16,29 +16,22 @@ bool SecretServiceHQ::m_RecruitmentOpen = false;
 static int s_NearTimer = 0;
 static int s_MarkerRetryTimer = 0;
 static int s_MarkerAttempts = 0;
+static bool s_RecruitPromptShown = false;
 
-// ---------------------------------------------------------------------------
-// Init runs during OnModLoad. MUST NOT create spheres/markers here.
-// Danilo creates PD markers only during Update when the world is ready.
-// ---------------------------------------------------------------------------
 void SecretServiceHQ::Init()
 {
     Log::Info("SecretServiceHQ::Init()");
     m_Initialized = true;
     m_MarkerHandle = 0;
     m_SphereHandle = 0;
-    // CreateMarker is called from Mod::CleoInit() after PLAYER_DEFINED
 }
 
 void SecretServiceHQ::Update(int dt)
 {
     if (!m_Initialized) return;
-
-    // Only touch CLEO after the shared CleoInit gate has passed
     if (!Mod::m_HasCleoInitialized) return;
 
-    // Retry marker creation a few times if the first attempt failed
-    // (world/script engine can still be settling right after load)
+    // Retry marker creation if first attempt failed
     if (m_MarkerHandle == 0 && m_SphereHandle == 0 && s_MarkerAttempts < 5)
     {
         s_MarkerRetryTimer += dt;
@@ -56,7 +49,7 @@ void SecretServiceHQ::Update(int dt)
     {
         s_NearTimer += dt;
 
-        if (s_NearTimer > 1500)
+        if (s_NearTimer > 1200)
         {
             if (!Mod::m_IsAgent && !m_RecruitmentOpen)
             {
@@ -69,40 +62,37 @@ void SecretServiceHQ::Update(int dt)
     {
         s_NearTimer = 0;
         m_RecruitmentOpen = false;
+        s_RecruitPromptShown = false;
     }
 }
 
 void SecretServiceHQ::Draw()
 {
-    // Marker/sphere are world objects; 2D label later
 }
 
 void SecretServiceHQ::CreateMarker()
 {
-    // Red checkpoint sphere + map blip at City Hall
-    // Reject 0 and garbage values (e.g. 65536) that mean the create failed
-
+    // Android CLEO handles are often large (e.g. 131072). Accept any non-zero.
     if (m_SphereHandle == 0)
     {
         int h = CleoFunctions::CREATE_SPHERE(
             m_HQPosition.x, m_HQPosition.y, m_HQPosition.z, 1.5f);
         Log::Info("HQ sphere handle (raw): " + std::to_string(h));
-        if (h > 0 && h < 30000)
+        if (h != 0)
             m_SphereHandle = h;
         else
-            Log::Error("HQ sphere create failed or returned invalid handle");
+            Log::Error("HQ sphere create returned 0");
     }
 
     if (m_MarkerHandle == 0)
     {
-        // color 0 = red-ish, display 3 = both map + arrow (typical SA values)
         int h = CleoFunctions::CREATE_MARKER_AT(
             m_HQPosition.x, m_HQPosition.y, m_HQPosition.z, 0, 3);
         Log::Info("HQ blip handle (raw): " + std::to_string(h));
-        if (h > 0 && h < 30000)
+        if (h != 0)
             m_MarkerHandle = h;
         else
-            Log::Error("HQ blip create failed or returned invalid handle");
+            Log::Error("HQ blip create returned 0");
     }
 
     Log::Info("HQ at City Hall: " +
@@ -134,7 +124,6 @@ bool SecretServiceHQ::IsPlayerNearHQ()
 
     CVector playerPos = CleoFunctions::GET_PLAYER_POSITION();
 
-    // If we got zeros, SAUtils/opcodes likely failed
     if (playerPos.x == 0.0f && playerPos.y == 0.0f && playerPos.z == 0.0f)
         return false;
 
@@ -150,11 +139,24 @@ void SecretServiceHQ::OpenRecruitmentMenu()
 {
     if (Mod::m_IsAgent)
     {
-        Menu::ShowNotification("You are already a Secret Service agent.");
+        if (!s_RecruitPromptShown)
+        {
+            CleoFunctions::SHOW_TEXT_BOX("HELP16"); // generic help box — visible proof
+            Menu::ShowNotification("Already a Secret Service agent.");
+            s_RecruitPromptShown = true;
+        }
         return;
     }
 
     m_RecruitmentOpen = true;
-    Menu::OpenRecruitment();
-    Log::Info("Recruitment menu opened");
+    s_RecruitPromptShown = true;
+
+    // Visible feedback (game is fully up — ScriptCommand is safe)
+    CleoFunctions::SHOW_TEXT_BOX("HELP16");
+    Menu::ShowNotification("SECRET SERVICE HQ — joining as Junior Agent...");
+
+    // Skeleton: no real touch UI yet, so join immediately when standing in the marker
+    // (same moment Danilo would open a PD menu). Player can toggle duty from main menu later.
+    Mod::JoinAgency();
+    Log::Info("Recruitment: auto-joined at HQ (menu draw still stubbed)");
 }

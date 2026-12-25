@@ -2,25 +2,22 @@
 #include "Log.h"
 #include <cmath>
 
-// SAUtils (already loaded in main.cpp)
 #include "isautils.h"
 extern ISAUtils* sautils;
 
-// ---------- Opcode definitions (same style as Danilo) ----------
-static DEFOPCODE(0256, PLAYER_DEFINED, i);           // 0256: player $PLAYER_CHAR defined
-static DEFOPCODE(01F5, GET_PLAYER_ACTOR, iv);        // 01F5: $PLAYER_ACTOR = get_player_actor $PLAYER_CHAR
-static DEFOPCODE(00A0, GET_CHAR_COORDINATES, ivvv);  // 00A0: store_coords ...
-static DEFOPCODE(03E5, SHOW_TEXT_BOX, s);            // 03E5: show_text_box 'XXXX'
-static DEFOPCODE(03BC, CREATE_SPHERE, ffffv);        // 03BC: create_sphere
-static DEFOPCODE(03BD, DESTROY_SPHERE, i);           // 03BD: destroy_sphere
-static DEFOPCODE(0167, CREATE_MARKER_AT, fffiiv);    // 0167: create_marker_at
-static DEFOPCODE(0164, DISABLE_MARKER, i);           // 0164: disable_marker
-
-// ---------------------------------------------------------------
+static DEFOPCODE(0256, PLAYER_DEFINED, i);
+static DEFOPCODE(01F5, GET_PLAYER_ACTOR, iv);
+static DEFOPCODE(00A0, GET_CHAR_COORDINATES, ivvv);
+static DEFOPCODE(03E5, SHOW_TEXT_BOX, s);
+static DEFOPCODE(03BC, CREATE_SPHERE, ffffv);
+static DEFOPCODE(03BD, DESTROY_SPHERE, i);
+static DEFOPCODE(0167, CREATE_MARKER_AT, fffiiv);
+static DEFOPCODE(0164, DISABLE_MARKER, i);
+static DEFOPCODE(0A51, IS_WIDGET_PRESSED, i); // same as Danilo
 
 bool CleoFunctions::PLAYER_DEFINED(int playerId)
 {
-    if (!sautils) return true; // safe fallback
+    if (!sautils) return true;
     return sautils->ScriptCommand(&scm_PLAYER_DEFINED, playerId);
 }
 
@@ -69,7 +66,6 @@ void CleoFunctions::SHOW_TEXT_BOX(const char* gxt)
 
 void CleoFunctions::PRINT_HELP(const char* text)
 {
-    // For now we just log it. Later we can add a proper help box.
     Log::Info(std::string("HELP: ") + (text ? text : ""));
 }
 
@@ -99,4 +95,10 @@ void CleoFunctions::DISABLE_MARKER(int blip)
 {
     if (!sautils || blip == 0) return;
     sautils->ScriptCommand(&scm_DISABLE_MARKER, blip);
+}
+
+bool CleoFunctions::IS_WIDGET_PRESSED(int widgetId)
+{
+    if (!sautils) return false;
+    return sautils->ScriptCommand(&scm_IS_WIDGET_PRESSED, widgetId);
 }

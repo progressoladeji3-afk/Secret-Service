@@ -15,16 +15,12 @@ bool Mod::m_IsAgent = false;
 bool Mod::m_DevMode = false;
 bool Mod::m_HasCleoInitialized = false;
 
-// ---------------------------------------------------------------------------
-// Init runs during OnModLoad. MUST NOT call any CLEO / ScriptCommand here.
-// Same rule as Danilo1301 ModPolicia: wait for PLAYER_DEFINED in Update.
-// ---------------------------------------------------------------------------
 void Mod::Init()
 {
     Log::Info("Mod::Init()");
 
     AgentProfile::Load();
-    SecretServiceHQ::Init();   // flags only, no world objects
+    SecretServiceHQ::Init();
     Menu::Init();
 
     if (AgentProfile::HasProfile())
@@ -33,22 +29,18 @@ void Mod::Init()
         Log::Info("Existing agent profile loaded. Rank: " + AgentProfile::GetRankName());
     }
 
-    // DO NOT call SHOW_TEXT_BOX or any ScriptCommand here — that crashed on load.
     Log::Info("Mod::Init() complete (CLEO deferred until player is defined)");
 }
 
-// ---------------------------------------------------------------------------
-// Called exactly once, the first frame PLAYER_DEFINED(0) is true.
-// Safe place for markers, spheres, text boxes, model loads, etc.
-// ---------------------------------------------------------------------------
 void Mod::CleoInit()
 {
     Log::Info("Mod::CleoInit() — player defined, CLEO is safe");
 
     SecretServiceHQ::CreateMarker();
 
-    // Log-only welcome (raw strings are not valid GXT keys; avoid SHOW_TEXT_BOX with free text)
-    Log::Info("SECRET SERVICE ready — tap top-left for menu. HQ at LS City Hall.");
+    // Safe now: game world is up. HELP16 is a built-in GXT key (visible text box).
+    CleoFunctions::SHOW_TEXT_BOX("HELP16");
+    Log::Info("SECRET SERVICE ready — stand at LS City Hall red marker to join. Widget/menu for duty.");
 
     Log::Info("Mod::CleoInit() complete");
 }
@@ -59,7 +51,6 @@ void Mod::Update(int dt)
 
     m_TimePassed += dt;
 
-    // Danilo pattern: wait until the player actor exists before any CLEO work
     if (!m_HasCleoInitialized && CleoFunctions::PLAYER_DEFINED(0))
     {
         m_HasCleoInitialized = true;
@@ -70,26 +61,41 @@ void Mod::Update(int dt)
     SecretServiceHQ::Update(dt);
     Menu::Update(dt);
 
-    // Top-left corner opens main menu (test control)
-    // Only after CLEO is up so menu feedback is safe
-    if (m_HasCleoInitialized &&
-        Menu::m_State == MenuState::Closed &&
-        Input::WasTouchJustReleased())
+    if (!m_HasCleoInitialized) return;
+
+    // --- Open main menu ---
+    // 1) Top-left tap (needs touch symbol — may be unavailable)
+    // 2) CLEO widget 37 (phone/widget) — Danilo-style fallback when native touch is missing
+    bool openMenu = false;
+
+    if (Menu::m_State == MenuState::Closed && Input::WasTouchJustReleased())
     {
         float tx = Input::GetTouchX();
         float ty = Input::GetTouchY();
-
         if (tx < 120.0f && ty < 120.0f)
+            openMenu = true;
+    }
+
+    if (Menu::m_State == MenuState::Closed && CleoFunctions::IS_WIDGET_PRESSED(37))
+    {
+        static int s_WidgetCooldown = 0;
+        s_WidgetCooldown += dt;
+        if (s_WidgetCooldown > 400)
         {
-            Log::Info("Top-left tap -> OpenMain");
-            Menu::OpenMain();
+            openMenu = true;
+            s_WidgetCooldown = 0;
         }
+    }
+
+    if (openMenu)
+    {
+        Log::Info("OpenMain triggered");
+        Menu::OpenMain();
     }
 }
 
 void Mod::Draw()
 {
-    // Match Danilo: skip draw work until CLEO side has started
     if (!m_HasCleoInitialized) return;
 
     SecretServiceHQ::Draw();
@@ -101,6 +107,8 @@ void Mod::ToggleDuty(bool onDuty)
     m_Enabled = onDuty;
     Log::Info(onDuty ? "Agent is now ON DUTY" : "Agent is now OFF DUTY");
     Menu::ShowNotification(onDuty ? "ON DUTY" : "OFF DUTY");
+    // Visible GXT feedback
+    CleoFunctions::SHOW_TEXT_BOX("HELP16");
 }
 
 void Mod::JoinAgency()
@@ -112,9 +120,11 @@ void Mod::JoinAgency()
 
     Log::Info("Player has joined the Secret Service as Junior Agent");
     Menu::ShowNotification("Welcome to the Secret Service, Agent.");
+    CleoFunctions::SHOW_TEXT_BOX("HELP16");
 }
 
 void Mod::ShowCredits()
 {
     Menu::ShowNotification("SECRET SERVICE v0.1.0 by Progress");
+    CleoFunctions::SHOW_TEXT_BOX("HELP16");
 }

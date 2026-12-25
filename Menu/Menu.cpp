@@ -43,8 +43,6 @@ void Menu::Update(int dt)
 
 void Menu::Draw()
 {
-    // Full 2D drawing is still stubbed (no MenuVSL / CSprite2d yet).
-    // Notification text is kept in m_NotificationText for when real draw lands.
     if (!m_NotificationText.empty())
     {
         Draw::DrawRect(40.0f, 40.0f, 400.0f, 50.0f, 0, 0, 0, 200);
@@ -79,11 +77,18 @@ void Menu::OpenMain()
     BuildMainItems();
     m_State = MenuState::Main;
     m_Visible = true;
-    // Feedback via log + in-menu state. Avoid free-text SHOW_TEXT_BOX
-    // (Danilo uses GXT keys like "MPFX6"; arbitrary strings are unreliable).
     Log::Info("Menu::OpenMain");
     m_NotificationText = "SS Menu open";
     m_NotificationTimer = 2500;
+    // Visible in-game feedback (GXT key)
+    CleoFunctions::SHOW_TEXT_BOX("HELP16");
+
+    // Until real 2D UI exists: cycle duty if already an agent
+    if (Mod::m_IsAgent)
+    {
+        Mod::ToggleDuty(!Mod::m_Enabled);
+        Log::Info("Menu shortcut: toggled duty (draw still stubbed)");
+    }
 }
 
 void Menu::OpenRecruitment()
@@ -94,6 +99,7 @@ void Menu::OpenRecruitment()
     Log::Info("Menu::OpenRecruitment");
     m_NotificationText = "Recruitment";
     m_NotificationTimer = 2500;
+    CleoFunctions::SHOW_TEXT_BOX("HELP16");
 }
 
 void Menu::OpenCareer()
@@ -106,6 +112,7 @@ void Menu::OpenCareer()
     Log::Info("Menu::OpenCareer - " + msg);
     m_NotificationText = msg;
     m_NotificationTimer = 3000;
+    CleoFunctions::SHOW_TEXT_BOX("HELP16");
 }
 
 void Menu::Close()
@@ -119,8 +126,6 @@ void Menu::ShowNotification(const std::string& text, int durationMs)
 {
     m_NotificationText = text;
     m_NotificationTimer = durationMs;
-    // Prefer log over free-text SHOW_TEXT_BOX until we have GXT entries.
-    // Calling ScriptCommand with non-GXT strings can be unstable on some builds.
     Log::Info("Notify: " + text);
 }
 
