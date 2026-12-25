@@ -26,7 +26,7 @@ static int g_LogoLoadDelayMs = 0;
 
 static float g_LogoX = 40.0f;
 static float g_LogoY = 160.0f;
-static const float LOGO_SIZE = 72.0f;
+static const float LOGO_SIZE = 64.0f;
 static bool g_Dragging = false;
 static float g_DragOffX = 0.0f;
 static float g_DragOffY = 0.0f;
@@ -35,7 +35,12 @@ static float g_PressY = 0.0f;
 static bool g_PressOnLogo = false;
 static bool g_LogoTapped = false;
 static bool g_MovedBeyondTap = false;
-static const float TAP_SLOP = 18.0f;
+static const float TAP_SLOP = 16.0f;
+
+// Wide limits so logo can travel full phone screen (touch may be device pixels)
+static const float LOGO_MIN = 2.0f;
+static const float LOGO_MAX_X = 2400.0f;
+static const float LOGO_MAX_Y = 1400.0f;
 
 bool Branding::HasMenuVSL()
 {
@@ -79,13 +84,12 @@ void Branding::TryLoadLogo()
     struct stat st;
     if (stat(path.c_str(), &st) != 0)
     {
-        Log::Info("Branding: no ss_logo.png yet. Place a SMALL PNG (max ~256x256, under 300KB) at: " + path);
+        Log::Info("Branding: no ss_logo.png yet at: " + path);
         return;
     }
     if (st.st_size > 400 * 1024)
     {
-        Log::Error("Branding: ss_logo.png is too large (" + std::to_string((int)st.st_size) +
-                   " bytes). Use max 256x256 PNG under 300KB to avoid black screen.");
+        Log::Error("Branding: ss_logo.png too large — use under 300KB");
         return;
     }
 
@@ -97,10 +101,8 @@ void Branding::TryLoadLogo()
     {
         g_LogoSprite.m_pTexture = reinterpret_cast<RwTexture*>(tex);
         g_LogoOk = true;
-        Log::Info("Branding: loaded logo " + path);
+        Log::Info("Branding: loaded logo");
     }
-    else
-        Log::Info("Branding: logo load failed — gold badge fallback");
 }
 
 void Branding::Init()
@@ -108,11 +110,9 @@ void Branding::Init()
     menuVSL = reinterpret_cast<IMenuVSL*>(g_menuVSL);
     if (!menuVSL)
     {
-        Log::Error("Branding: MenuVSL NOT found — install libMenuVSL.so");
+        Log::Error("Branding: MenuVSL NOT found");
         return;
     }
-
-    Log::Info("Branding: MenuVSL bound — CustomUI + floating logo");
 
     SSConfig::GetFloatingLogoPos(g_LogoX, g_LogoY);
     g_LogoLoadDelayMs = 2000;
@@ -122,8 +122,8 @@ void Branding::Init()
 
     menuVSL->AddOnRender([]() {
         Branding::DrawHQWorldLogo();
-        CustomUI::Draw();           // full mockup panels when menu open
-        Branding::DrawFloatingLogo(); // keep logo above when menu closed
+        CustomUI::Draw();
+        Branding::DrawFloatingLogo();
     });
 }
 
@@ -140,7 +140,6 @@ void Branding::Update(int dt)
 
     if (!Mod::m_HasCleoInitialized) return;
 
-    // Custom menu owns touch while open
     if (Menu::m_Visible)
     {
         g_Dragging = false;
@@ -176,10 +175,10 @@ void Branding::Update(int dt)
         {
             g_LogoX = tx - g_DragOffX;
             g_LogoY = ty - g_DragOffY;
-            if (g_LogoX < 4.0f) g_LogoX = 4.0f;
-            if (g_LogoY < 4.0f) g_LogoY = 4.0f;
-            if (g_LogoX > 900.0f) g_LogoX = 900.0f;
-            if (g_LogoY > 500.0f) g_LogoY = 500.0f;
+            if (g_LogoX < LOGO_MIN) g_LogoX = LOGO_MIN;
+            if (g_LogoY < LOGO_MIN) g_LogoY = LOGO_MIN;
+            if (g_LogoX > LOGO_MAX_X) g_LogoX = LOGO_MAX_X;
+            if (g_LogoY > LOGO_MAX_Y) g_LogoY = LOGO_MAX_Y;
         }
     }
 
@@ -198,7 +197,7 @@ void Branding::Update(int dt)
 void Branding::DrawHQWorldLogo()
 {
     if (!menuVSL || !Mod::m_HasCleoInitialized) return;
-    if (Menu::m_Visible) return; // hide world text while menu open
+    if (Menu::m_Visible) return;
 
     CVector pos(
         SecretServiceHQ::m_HQPosition.x,
@@ -217,14 +216,14 @@ void Branding::DrawHQWorldLogo()
 void Branding::DrawFloatingLogo()
 {
     if (!menuVSL || !Mod::m_HasCleoInitialized) return;
-    if (Menu::m_Visible) return; // hide floating button while full menu open
+    if (Menu::m_Visible) return;
 
     menuVSL->SetDrawWithFixedScale(true);
 
     menuVSL->DrawRect(
-        CVector2D(g_LogoX - 4.0f, g_LogoY - 4.0f),
-        CVector2D(LOGO_SIZE + 8.0f, LOGO_SIZE + 8.0f),
-        CRGBA(0, 0, 0, 140)
+        CVector2D(g_LogoX - 3.0f, g_LogoY - 3.0f),
+        CVector2D(LOGO_SIZE + 6.0f, LOGO_SIZE + 6.0f),
+        CRGBA(0, 0, 0, 120)
     );
     menuVSL->DrawRect(
         CVector2D(g_LogoX, g_LogoY),
@@ -236,20 +235,20 @@ void Branding::DrawFloatingLogo()
     {
         menuVSL->DrawSprite(
             &g_LogoSprite,
-            CVector2D(g_LogoX + 6.0f, g_LogoY + 6.0f),
-            CVector2D(LOGO_SIZE - 12.0f, LOGO_SIZE - 12.0f)
+            CVector2D(g_LogoX + 5.0f, g_LogoY + 5.0f),
+            CVector2D(LOGO_SIZE - 10.0f, LOGO_SIZE - 10.0f)
         );
     }
     else
     {
         menuVSL->DrawRect(
-            CVector2D(g_LogoX + 14.0f, g_LogoY + 14.0f),
-            CVector2D(LOGO_SIZE - 28.0f, LOGO_SIZE - 28.0f),
+            CVector2D(g_LogoX + 12.0f, g_LogoY + 12.0f),
+            CVector2D(LOGO_SIZE - 24.0f, LOGO_SIZE - 24.0f),
             CRGBA(255, 200, 40, 255)
         );
         menuVSL->DrawString(
             "~y~SS",
-            CVector2D(g_LogoX + LOGO_SIZE * 0.5f, g_LogoY + LOGO_SIZE * 0.38f),
+            CVector2D(g_LogoX + LOGO_SIZE * 0.5f, g_LogoY + LOGO_SIZE * 0.35f),
             CRGBA(12, 28, 72, 255),
             ALIGN_CENTER
         );
