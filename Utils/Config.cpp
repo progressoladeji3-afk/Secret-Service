@@ -14,7 +14,13 @@ void SSConfig::MakePaths()
 {
     g_ConfigFolder = std::string(aml->GetConfigPath()) + "/SecretService";
     mkdir(g_ConfigFolder.c_str(), 0777);
+
+    // Logo lives here at runtime: .../SecretService/assets/ss_logo.png
+    std::string assets = g_ConfigFolder + "/assets";
+    mkdir(assets.c_str(), 0777);
+
     Log::Info("Config folder: " + g_ConfigFolder);
+    Log::Info("Assets folder: " + assets);
 }
 
 void SSConfig::Load()
