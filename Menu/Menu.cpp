@@ -1,27 +1,25 @@
 #include "Menu.h"
-#include "Draw.h"
 #include "../Mod.h"
 #include "../AgentProfile.h"
 #include "../Utils/Log.h"
-#include "../Utils/Input.h"
+#include "../Utils/Branding.h"
 #include "../Utils/CleoFunctions.h"
 
+#include "menuvsl/IMenuVSL.h"
+
 MenuState Menu::m_State = MenuState::Closed;
-std::vector<MenuItem> Menu::m_Items;
+bool Menu::m_Visible = false;
 std::string Menu::m_NotificationText;
 int Menu::m_NotificationTimer = 0;
-bool Menu::m_Visible = false;
 
-float Menu::m_MenuX = 50.0f;
-float Menu::m_MenuY = 120.0f;
-float Menu::m_ItemWidth = 280.0f;
-float Menu::m_ItemHeight = 48.0f;
+static IWindow* g_ActiveWindow = nullptr;
 
 void Menu::Init()
 {
-    Log::Info("Menu::Init() - native rect menu + GXT text");
+    Log::Info("Menu::Init() — MenuVSL window menus");
     m_State = MenuState::Closed;
     m_Visible = false;
+    g_ActiveWindow = nullptr;
 }
 
 void Menu::Update(int dt)
@@ -30,157 +28,204 @@ void Menu::Update(int dt)
     {
         m_NotificationTimer -= dt;
         if (m_NotificationTimer <= 0)
-        {
             m_NotificationText.clear();
-            if (m_State == MenuState::Notification)
-                m_State = MenuState::Closed;
-        }
     }
 
-    if (m_Visible)
-        HandleTouch();
+    // If window was closed by user (back / X), sync state
+    if (g_ActiveWindow && m_Visible)
+    {
+        // GetIsActive returns false after SetToBeRemoved processed
+        // Some builds keep pointer; we clear on button callbacks
+    }
 }
 
 void Menu::Draw()
 {
-    // Toast bar (rects only — no CFont; labels come from GXT boxes)
-    if (!m_NotificationText.empty())
+    // Windows are drawn by MenuVSL itself — nothing here
+}
+
+void Menu::CloseActiveWindow()
+{
+    if (g_ActiveWindow)
     {
-        Draw::DrawRect(40.0f, 40.0f, 420.0f, 52.0f, 0, 0, 0, 210);
-        // Text intentionally not drawn here (CFont crash workaround)
+        g_ActiveWindow->SetToBeRemoved();
+        g_ActiveWindow = nullptr;
     }
-
-    if (!m_Visible || m_State == MenuState::Closed)
-        return;
-
-    float panelHeight = 70.0f + (m_Items.size() * (m_ItemHeight + 6.0f));
-
-    Draw::DrawRect(m_MenuX - 12.0f, m_MenuY - 48.0f, m_ItemWidth + 24.0f, panelHeight, 10, 14, 24, 235);
-    Draw::DrawRect(m_MenuX - 12.0f, m_MenuY - 48.0f, m_ItemWidth + 24.0f, 4.0f, 255, 200, 40, 255);
-
-    // Title / item labels skipped until CFont is fixed — use GXT on open instead
-
-    for (size_t i = 0; i < m_Items.size(); i++)
-    {
-        float y = m_MenuY + (i * (m_ItemHeight + 6.0f));
-        if (m_Items[i].enabled)
-            Draw::DrawRect(m_MenuX, y, m_ItemWidth, m_ItemHeight, 28, 42, 68, 255);
-        else
-            Draw::DrawRect(m_MenuX, y, m_ItemWidth, m_ItemHeight, 36, 36, 40, 170);
-    }
-}
-
-void Menu::OpenMain()
-{
-    BuildMainItems();
-    m_State = MenuState::Main;
-    m_Visible = true;
-    Log::Info("Menu::OpenMain");
-    m_NotificationText = "menu";
-    m_NotificationTimer = 1500;
-    CleoFunctions::SHOW_TEXT_BOX("SS_MENU");
-}
-
-void Menu::OpenRecruitment()
-{
-    BuildRecruitmentItems();
-    m_State = MenuState::Recruitment;
-    m_Visible = true;
-    Log::Info("Menu::OpenRecruitment");
-    m_NotificationText = "recruit";
-    m_NotificationTimer = 2000;
-    CleoFunctions::SHOW_TEXT_BOX("SS_WEL");
-}
-
-void Menu::OpenCareer()
-{
-    BuildCareerItems();
-    m_State = MenuState::Career;
-    m_Visible = true;
-    Log::Info("Menu::OpenCareer");
-    m_NotificationText = "career";
-    m_NotificationTimer = 2000;
-    CleoFunctions::SHOW_TEXT_BOX("SS_CARE");
+    m_Visible = false;
+    m_State = MenuState::Closed;
 }
 
 void Menu::Close()
 {
-    m_State = MenuState::Closed;
-    m_Visible = false;
-    m_Items.clear();
+    CloseActiveWindow();
 }
 
 void Menu::ShowNotification(const std::string& text, int durationMs)
 {
-    // Keep a short flag for toast rect only; do NOT put long strings through CFont
-    m_NotificationText = "n";
+    m_NotificationText = text;
     m_NotificationTimer = durationMs;
     Log::Info("Notify: " + text);
+
+    IMenuVSL* mv = reinterpret_cast<IMenuVSL*>(Branding::GetMenuVSL());
+    if (mv)
+        mv->ShowPopup("SECRET SERVICE", text, CVector2D(200, 120), durationMs);
 }
 
-void Menu::BuildMainItems()
+void Menu::OpenRecruitment()
 {
-    m_Items.clear();
+    IMenuVSL* mv = reinterpret_cast<IMenuVSL*>(Branding::GetMenuVSL());
+    if (!mv)
+    {
+        Log::Error("OpenRecruitment: MenuVSL missing");
+        CleoFunctions::SHOW_TEXT_BOX("SS_WEL");
+        return;
+    }
+
+    CloseActiveWindow();
+
+    IWindow* win = mv->AddWindow();
+    g_ActiveWindow = win;
+    m_State = MenuState::Recruitment;
+    m_Visible = true;
+
+    win->m_Title = "SECRET SERVICE";
+    win->m_Width = 420.0f;
+    win->m_Position = CVector2D(200, 160);
+    win->m_TitleBackgroundColor = CRGBA(20, 40, 90, 255);
+    win->m_ShowBackButton = false;
+
+    win->AddText("~y~United States Secret Service", CRGBA(255, 215, 0));
+    win->AddText("~w~Protect and serve. Join as Junior Agent?", CRGBA(220, 220, 220));
+    win->AddText(" ", CRGBA(255, 255, 255));
+
+    auto* accept = win->AddButton("~g~> Accept — become Junior Agent", CRGBA(80, 200, 80));
+    accept->onClick = [win]() {
+        Mod::JoinAgency();
+        CleoFunctions::SHOW_TEXT_BOX("SS_YES");
+        win->SetToBeRemoved();
+        g_ActiveWindow = nullptr;
+        m_Visible = false;
+        m_State = MenuState::Closed;
+    };
+
+    auto* decline = win->AddButton("~r~X Decline", CRGBA(200, 80, 80));
+    decline->onClick = [win]() {
+        CleoFunctions::SHOW_TEXT_BOX("SS_NO");
+        win->SetToBeRemoved();
+        g_ActiveWindow = nullptr;
+        m_Visible = false;
+        m_State = MenuState::Closed;
+    };
+
+    Log::Info("Menu::OpenRecruitment (MenuVSL window)");
+    CleoFunctions::SHOW_TEXT_BOX("SS_WEL");
+}
+
+void Menu::OpenMain()
+{
+    IMenuVSL* mv = reinterpret_cast<IMenuVSL*>(Branding::GetMenuVSL());
+    if (!mv)
+    {
+        Log::Error("OpenMain: MenuVSL missing");
+        CleoFunctions::SHOW_TEXT_BOX("SS_MENU");
+        return;
+    }
+
+    CloseActiveWindow();
+
+    IWindow* win = mv->AddWindow();
+    g_ActiveWindow = win;
+    m_State = MenuState::Main;
+    m_Visible = true;
+
+    win->m_Title = "SECRET SERVICE";
+    win->m_Width = 420.0f;
+    win->m_Position = CVector2D(200, 140);
+    win->m_TitleBackgroundColor = CRGBA(20, 40, 90, 255);
+    win->m_ShowBackButton = false;
 
     if (!Mod::m_IsAgent)
     {
-        m_Items.push_back({ "> Join the Secret Service", []() { Mod::JoinAgency(); Menu::Close(); } });
+        win->AddText("~w~You are not yet an agent.", CRGBA(200, 200, 200));
+        auto* join = win->AddButton("~g~> Join the Secret Service", CRGBA(80, 200, 80));
+        join->onClick = [win]() {
+            Mod::JoinAgency();
+            win->SetToBeRemoved();
+            g_ActiveWindow = nullptr;
+            m_Visible = false;
+            m_State = MenuState::Closed;
+            Menu::OpenMain();
+        };
     }
     else
     {
-        std::string duty = Mod::m_Enabled ? "> Go OFF duty" : "> Go ON duty";
-        m_Items.push_back({ duty, []() { Mod::ToggleDuty(!Mod::m_Enabled); Menu::OpenMain(); } });
+        std::string rankLine = "~y~Rank: ~w~" + AgentProfile::GetRankName();
+        win->AddText(rankLine, CRGBA(255, 255, 255));
 
-        m_Items.push_back({ "> Career profile", []() { Menu::OpenCareer(); } });
-        m_Items.push_back({ "  Assignments (soon)", nullptr, false });
-        m_Items.push_back({ "  Radio (soon)", nullptr, false });
+        std::string dutyLabel = Mod::m_Enabled
+            ? "~r~> Go OFF duty"
+            : "~g~> Go ON duty";
+        auto* duty = win->AddButton(dutyLabel, CRGBA(255, 255, 255));
+        duty->onClick = [win]() {
+            Mod::ToggleDuty(!Mod::m_Enabled);
+            win->SetToBeRemoved();
+            g_ActiveWindow = nullptr;
+            m_Visible = false;
+            m_State = MenuState::Closed;
+            Menu::OpenMain();
+        };
+
+        auto* career = win->AddButton("~w~> Career profile", CRGBA(255, 255, 255));
+        career->onClick = [win]() {
+            win->SetToBeRemoved();
+            g_ActiveWindow = nullptr;
+            Menu::OpenCareer();
+        };
+
+        win->AddText("~s~  Assignments (soon)", CRGBA(140, 140, 140));
+        win->AddText("~s~  Radio (soon)", CRGBA(140, 140, 140));
     }
 
-    m_Items.push_back({ "X Close", []() { Menu::Close(); } });
+    auto* closeBtn = win->AddButton("~w~X Close", CRGBA(180, 180, 180));
+    closeBtn->onClick = [win]() {
+        win->SetToBeRemoved();
+        g_ActiveWindow = nullptr;
+        m_Visible = false;
+        m_State = MenuState::Closed;
+    };
+
+    Log::Info("Menu::OpenMain (MenuVSL window)");
 }
 
-void Menu::BuildRecruitmentItems()
+void Menu::OpenCareer()
 {
-    m_Items.clear();
-    m_Items.push_back({ "> Accept - become Junior Agent", []() {
-        Mod::JoinAgency();
-        Menu::ShowNotification("Welcome to the Service, Agent.");
-        CleoFunctions::SHOW_TEXT_BOX("SS_YES");
-        Menu::Close();
-    }});
-    m_Items.push_back({ "X Decline", []() {
-        CleoFunctions::SHOW_TEXT_BOX("SS_NO");
-        Menu::Close();
-    } });
-}
+    IMenuVSL* mv = reinterpret_cast<IMenuVSL*>(Branding::GetMenuVSL());
+    if (!mv) return;
 
-void Menu::BuildCareerItems()
-{
-    m_Items.clear();
+    CloseActiveWindow();
 
-    m_Items.push_back({ "Rank: " + AgentProfile::GetRankName(), nullptr, false });
-    m_Items.push_back({ "Reputation: " + std::to_string(AgentProfile::m_Reputation), nullptr, false });
-    m_Items.push_back({ "Protections: " + std::to_string(AgentProfile::m_SuccessfulProtections), nullptr, false });
-    m_Items.push_back({ "< Back", []() { Menu::OpenMain(); } });
-}
+    IWindow* win = mv->AddWindow();
+    g_ActiveWindow = win;
+    m_State = MenuState::Career;
+    m_Visible = true;
 
-void Menu::HandleTouch()
-{
-    if (!Input::WasTouchJustReleased()) return;
+    win->m_Title = "CAREER PROFILE";
+    win->m_Width = 420.0f;
+    win->m_Position = CVector2D(200, 140);
+    win->m_TitleBackgroundColor = CRGBA(20, 40, 90, 255);
+    win->m_ShowBackButton = true;
 
-    float tx = Input::GetTouchX();
-    float ty = Input::GetTouchY();
+    win->AddText("~y~Rank: ~w~" + AgentProfile::GetRankName(), CRGBA(255, 255, 255));
+    win->AddText("~w~Reputation: " + std::to_string(AgentProfile::m_Reputation), CRGBA(220, 220, 220));
+    win->AddText("~w~Protections: " + std::to_string(AgentProfile::m_SuccessfulProtections), CRGBA(220, 220, 220));
 
-    for (size_t i = 0; i < m_Items.size(); i++)
-    {
-        float y = m_MenuY + (i * (m_ItemHeight + 6.0f));
+    auto* back = win->AddButton("~w~< Back", CRGBA(200, 200, 200));
+    back->onClick = [win]() {
+        win->SetToBeRemoved();
+        g_ActiveWindow = nullptr;
+        Menu::OpenMain();
+    };
 
-        if (tx >= m_MenuX && tx <= m_MenuX + m_ItemWidth &&
-            ty >= y && ty <= y + m_ItemHeight)
-        {
-            if (m_Items[i].enabled && m_Items[i].onClick)
-                m_Items[i].onClick();
-            break;
-        }
-    }
+    Log::Info("Menu::OpenCareer (MenuVSL window)");
+    CleoFunctions::SHOW_TEXT_BOX("SS_CARE");
 }
