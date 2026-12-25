@@ -17,6 +17,10 @@ bool SecretServiceHQ::m_PlayerNearHQ = false;
 bool SecretServiceHQ::m_RecruitmentOpen = false;
 RecruitState SecretServiceHQ::m_RecruitState = RecruitState::None;
 
+// Pickup sits slightly BELOW sphere center so the game's natural float
+// places it in the middle of the red marker (not hovering high above).
+static const float PICKUP_Z_OFFSET = -0.95f;
+
 static int s_NearTimer = 0;
 static int s_MarkerRetryTimer = 0;
 static int s_MarkerAttempts = 0;
@@ -36,10 +40,9 @@ void SecretServiceHQ::Init()
     m_RecruitmentOpen = false;
     s_PickupModelRequested = false;
 
-    // Duty pickup model — same as Danilo ModPolicia (1210)
-    // Optional override later via settings.ini if needed
     m_PickupModelId = 1210;
-    Log::Info("HQ duty pickup model ID: " + std::to_string(m_PickupModelId) + " (ModPolicia duty style)");
+    Log::Info("HQ duty pickup model ID: " + std::to_string(m_PickupModelId) +
+              " (ModPolicia duty style, Z offset " + std::to_string(PICKUP_Z_OFFSET) + ")");
 }
 
 bool SecretServiceHQ::IsWaitingForRecruitChoice()
@@ -52,7 +55,6 @@ void SecretServiceHQ::Update(int dt)
     if (!m_Initialized) return;
     if (!Mod::m_HasCleoInitialized) return;
 
-    // Retry marker/sphere if needed
     if (m_MarkerHandle == 0 && m_SphereHandle == 0 && s_MarkerAttempts < 5)
     {
         s_MarkerRetryTimer += dt;
@@ -64,7 +66,6 @@ void SecretServiceHQ::Update(int dt)
         }
     }
 
-    // Duty pickup: create when near, destroy when far (Danilo Pickup::Update pattern)
     UpdateDutyPickup(dt);
 
     m_PlayerNearHQ = IsPlayerNearHQ();
@@ -162,8 +163,8 @@ void SecretServiceHQ::CreateMarker()
               "  blip=" + std::to_string(m_MarkerHandle));
 }
 
-// Exact pattern from Danilo1301 ModPolicia Pickup::Update
-// Type 6 pickup of model 1210 floats and spins by itself
+// Danilo ModPolicia duty style — type 6 pickup floats + spins
+// Spawn Z is lowered so the visual sits in the MIDDLE of the red sphere
 void SecretServiceHQ::UpdateDutyPickup(int dt)
 {
     if (!CleoFunctions::PLAYER_DEFINED(0))
@@ -174,7 +175,6 @@ void SecretServiceHQ::UpdateDutyPickup(int dt)
         playerPos.x, playerPos.y, playerPos.z,
         m_HQPosition.x, m_HQPosition.y, m_HQPosition.z);
 
-    // Within 100m: keep sphere + floating duty pickup alive
     if (dist < 100.0f)
     {
         if (m_SphereHandle == 0)
@@ -200,17 +200,22 @@ void SecretServiceHQ::UpdateDutyPickup(int dt)
                 s_PickupRequestTimer = 0;
                 if (CleoFunctions::MODEL_AVAILABLE(m_PickupModelId))
                 {
-                    // type 6 = same as ModPolicia duty / equipment / partner
+                    // Lower Z so pickup sits inside marker center, not above it
+                    float px = m_HQPosition.x;
+                    float py = m_HQPosition.y;
+                    float pz = m_HQPosition.z + PICKUP_Z_OFFSET;
+
                     m_DutyPickup = CleoFunctions::CREATE_PICKUP(
-                        m_PickupModelId, 6,
-                        m_HQPosition.x, m_HQPosition.y, m_HQPosition.z);
-                    Log::Info("HQ duty pickup created (1210 style): handle=" +
+                        m_PickupModelId, 6, px, py, pz);
+                    Log::Info("HQ duty pickup at (" +
+                              std::to_string(px) + ", " +
+                              std::to_string(py) + ", " +
+                              std::to_string(pz) + ") handle=" +
                               std::to_string(m_DutyPickup));
                     if (m_DutyPickup != 0)
                         CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(m_PickupModelId);
                     else
                     {
-                        // retry next cycle
                         s_PickupModelRequested = false;
                         CleoFunctions::REQUEST_MODEL(m_PickupModelId);
                     }
@@ -224,7 +229,6 @@ void SecretServiceHQ::UpdateDutyPickup(int dt)
     }
     else
     {
-        // Far away: free handles (Danilo does this beyond 100m)
         if (m_DutyPickup != 0)
         {
             CleoFunctions::DESTROY_PICKUP(m_DutyPickup);
@@ -232,8 +236,6 @@ void SecretServiceHQ::UpdateDutyPickup(int dt)
             s_PickupModelRequested = false;
             Log::Info("HQ duty pickup destroyed (player far)");
         }
-        // Keep permanent map blip; only tear down dynamic sphere if we want stream savings
-        // Sphere is also created in CreateMarker — leave it if marker path already made it
     }
 }
 
