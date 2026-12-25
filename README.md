@@ -38,33 +38,50 @@ Become a Secret Service agent. Join the agency, receive protection assignments, 
 
 ```
 Secret-Service/
-├── Android.mk
-├── Application.mk
-├── main.cpp                 # AML entry point
+├── Android.mk / Application.mk
+├── main.cpp                 # AML entry + opcode registration
+├── opcodes.h                # PROCESS_SECRETSERVICE (0x0F30)
 ├── Mod.h / Mod.cpp          # Core controller + Update loop
 ├── AgentProfile.h/cpp       # Persistent career data
-├── SecretServiceHQ.h/cpp    # Headquarters + recruitment
+├── SecretServiceHQ.h/cpp    # HQ + recruitment
 ├── Menu/                    # Built-in touch UI
-│   ├── Menu.h/cpp
-│   └── Draw.h/cpp
-├── Utils/
-│   ├── CleoFunctions.h/cpp
-│   ├── Log.h/cpp
-│   ├── Input.h/cpp
-│   └── Config.h/cpp
-└── include/                 # AML / CLEO headers (add later)
+├── Utils/                   # Log, Input, Config, CleoFunctions
+└── cleo/SecretService.txt   # CLEO driver script (compile to .csa)
 ```
+
+## How the Update Loop Works
+
+Same pattern as Danilo’s Mod Policia:
+
+1. `main.cpp` registers custom CLEO opcode `0x0F30` (`PROCESS_SECRETSERVICE`)
+2. CLEO script (`cleo/SecretService.txt`) runs every frame and calls that opcode
+3. The opcode handler calls `Mod::Update(dt)` + `Mod::Draw()`
+4. All systems (HQ, Menu, Input, future Assignments/Convoy…) run from there
+
+## Current Status (v0.1.0 skeleton)
+
+| System                    | Status        |
+|---------------------------|---------------|
+| AML bootstrap             | Done          |
+| CLEO opcode + driver loop | Done          |
+| Built-in menu (no MenuVSL)| Done          |
+| AgentProfile save/load    | Done          |
+| 8 ranks + reputation      | Done          |
+| HQ proximity + recruitment| Done (logic)  |
+| Touch input               | Partial       |
+| Drawing (rects/text)      | Stubs         |
+| Real CLEO wrappers        | Stubs         |
+| Assignments / Convoy      | Not started   |
 
 ## Build Requirements
 
-- Android NDK (r21+ recommended)
-- AML headers
-- CLEO headers
-- SAUtils (optional but recommended)
+- Android NDK (r21+)
+- AML headers + CLEO headers (place in `include/`)
+- Compile CLEO script with Sanny Builder → `SecretService.csa`
 
-## Status
+## Test Controls (temporary)
 
-**Skeleton phase** — Core architecture, built-in menu, HQ marker, and save system.
+- Tap **top-left corner** of the screen (approx 80×80 px) → opens main menu
 
 ---
 
