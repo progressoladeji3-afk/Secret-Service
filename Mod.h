@@ -7,10 +7,12 @@ public:
     static bool m_Enabled;          // Agent is on duty
     static bool m_IsAgent;          // Has joined the Secret Service
     static bool m_DevMode;
+    static bool m_HasCleoInitialized; // Danilo pattern: true after first PLAYER_DEFINED
 
     static void Init();
     static void Update(int dt);
     static void Draw();
+    static void CleoInit();         // Called once when player is defined (safe CLEO time)
 
     static void ToggleDuty(bool onDuty);
     static void JoinAgency();

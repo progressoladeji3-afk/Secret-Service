@@ -13,13 +13,18 @@ unsigned int Mod::m_TimePassed = 0;
 bool Mod::m_Enabled = false;
 bool Mod::m_IsAgent = false;
 bool Mod::m_DevMode = false;
+bool Mod::m_HasCleoInitialized = false;
 
+// ---------------------------------------------------------------------------
+// Init runs during OnModLoad. MUST NOT call any CLEO / ScriptCommand here.
+// Same rule as Danilo1301 ModPolicia: wait for PLAYER_DEFINED in Update.
+// ---------------------------------------------------------------------------
 void Mod::Init()
 {
     Log::Info("Mod::Init()");
 
     AgentProfile::Load();
-    SecretServiceHQ::Init();
+    SecretServiceHQ::Init();   // flags only, no world objects
     Menu::Init();
 
     if (AgentProfile::HasProfile())
@@ -28,10 +33,24 @@ void Mod::Init()
         Log::Info("Existing agent profile loaded. Rank: " + AgentProfile::GetRankName());
     }
 
-    // Visible proof the mod is alive (CLEO text box if SAUtils is present)
-    CleoFunctions::SHOW_TEXT_BOX("SECRET SERVICE loaded - tap top-left for menu");
+    // DO NOT call SHOW_TEXT_BOX or any ScriptCommand here — that crashed on load.
+    Log::Info("Mod::Init() complete (CLEO deferred until player is defined)");
+}
 
-    Log::Info("Mod::Init() complete");
+// ---------------------------------------------------------------------------
+// Called exactly once, the first frame PLAYER_DEFINED(0) is true.
+// Safe place for markers, spheres, text boxes, model loads, etc.
+// ---------------------------------------------------------------------------
+void Mod::CleoInit()
+{
+    Log::Info("Mod::CleoInit() — player defined, CLEO is safe");
+
+    SecretServiceHQ::CreateMarker();
+
+    // Log-only welcome (raw strings are not valid GXT keys; avoid SHOW_TEXT_BOX with free text)
+    Log::Info("SECRET SERVICE ready — tap top-left for menu. HQ at LS City Hall.");
+
+    Log::Info("Mod::CleoInit() complete");
 }
 
 void Mod::Update(int dt)
@@ -40,12 +59,22 @@ void Mod::Update(int dt)
 
     m_TimePassed += dt;
 
+    // Danilo pattern: wait until the player actor exists before any CLEO work
+    if (!m_HasCleoInitialized && CleoFunctions::PLAYER_DEFINED(0))
+    {
+        m_HasCleoInitialized = true;
+        CleoInit();
+    }
+
     Input::Update(dt);
     SecretServiceHQ::Update(dt);
     Menu::Update(dt);
 
     // Top-left corner opens main menu (test control)
-    if (Menu::m_State == MenuState::Closed && Input::WasTouchJustReleased())
+    // Only after CLEO is up so menu feedback is safe
+    if (m_HasCleoInitialized &&
+        Menu::m_State == MenuState::Closed &&
+        Input::WasTouchJustReleased())
     {
         float tx = Input::GetTouchX();
         float ty = Input::GetTouchY();
@@ -60,6 +89,9 @@ void Mod::Update(int dt)
 
 void Mod::Draw()
 {
+    // Match Danilo: skip draw work until CLEO side has started
+    if (!m_HasCleoInitialized) return;
+
     SecretServiceHQ::Draw();
     Menu::Draw();
 }

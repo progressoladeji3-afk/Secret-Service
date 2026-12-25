@@ -44,7 +44,7 @@ void Menu::Update(int dt)
 void Menu::Draw()
 {
     // Full 2D drawing is still stubbed (no MenuVSL / CSprite2d yet).
-    // Feedback uses CLEO text boxes so you can test logic now.
+    // Notification text is kept in m_NotificationText for when real draw lands.
     if (!m_NotificationText.empty())
     {
         Draw::DrawRect(40.0f, 40.0f, 400.0f, 50.0f, 0, 0, 0, 200);
@@ -79,9 +79,11 @@ void Menu::OpenMain()
     BuildMainItems();
     m_State = MenuState::Main;
     m_Visible = true;
-    // Visible feedback until real 2D draw is implemented
-    CleoFunctions::SHOW_TEXT_BOX("SS Menu: Join / Duty / Career - tap top-left again to cycle");
+    // Feedback via log + in-menu state. Avoid free-text SHOW_TEXT_BOX
+    // (Danilo uses GXT keys like "MPFX6"; arbitrary strings are unreliable).
     Log::Info("Menu::OpenMain");
+    m_NotificationText = "SS Menu open";
+    m_NotificationTimer = 2500;
 }
 
 void Menu::OpenRecruitment()
@@ -89,8 +91,9 @@ void Menu::OpenRecruitment()
     BuildRecruitmentItems();
     m_State = MenuState::Recruitment;
     m_Visible = true;
-    CleoFunctions::SHOW_TEXT_BOX("Recruitment: Accept or Decline (tap items when draw is ready)");
     Log::Info("Menu::OpenRecruitment");
+    m_NotificationText = "Recruitment";
+    m_NotificationTimer = 2500;
 }
 
 void Menu::OpenCareer()
@@ -100,7 +103,9 @@ void Menu::OpenCareer()
     m_Visible = true;
     std::string msg = "Rank: " + AgentProfile::GetRankName() +
                       " Rep: " + std::to_string(AgentProfile::m_Reputation);
-    CleoFunctions::SHOW_TEXT_BOX(msg.c_str());
+    Log::Info("Menu::OpenCareer - " + msg);
+    m_NotificationText = msg;
+    m_NotificationTimer = 3000;
 }
 
 void Menu::Close()
@@ -114,7 +119,9 @@ void Menu::ShowNotification(const std::string& text, int durationMs)
 {
     m_NotificationText = text;
     m_NotificationTimer = durationMs;
-    CleoFunctions::SHOW_TEXT_BOX(text.c_str());
+    // Prefer log over free-text SHOW_TEXT_BOX until we have GXT entries.
+    // Calling ScriptCommand with non-GXT strings can be unstable on some builds.
+    Log::Info("Notify: " + text);
 }
 
 void Menu::BuildMainItems()
