@@ -11,8 +11,8 @@ bool SecretServiceHQ::m_Initialized = false;
 Vec3 SecretServiceHQ::m_HQPosition = { 1481.0f, -1771.0f, 18.8f };
 int SecretServiceHQ::m_MarkerHandle = 0;
 int SecretServiceHQ::m_SphereHandle = 0;
-int SecretServiceHQ::m_LogoObject = 0;
-int SecretServiceHQ::m_LogoModelId = 1226; // default: bollard-style pedestal (vanilla SA)
+int SecretServiceHQ::m_DutyPickup = 0;
+int SecretServiceHQ::m_PickupModelId = 1210; // same as ModPolicia duty pickup
 bool SecretServiceHQ::m_PlayerNearHQ = false;
 bool SecretServiceHQ::m_RecruitmentOpen = false;
 RecruitState SecretServiceHQ::m_RecruitState = RecruitState::None;
@@ -22,9 +22,8 @@ static int s_MarkerRetryTimer = 0;
 static int s_MarkerAttempts = 0;
 static int s_PromptRepeatTimer = 0;
 static int s_WidgetCooldown = 0;
-static int s_LogoLoadTimer = 0;
-static int s_LogoAttempts = 0;
-static bool s_LogoRequested = false;
+static int s_PickupRequestTimer = 0;
+static bool s_PickupModelRequested = false;
 
 void SecretServiceHQ::Init()
 {
@@ -32,16 +31,15 @@ void SecretServiceHQ::Init()
     m_Initialized = true;
     m_MarkerHandle = 0;
     m_SphereHandle = 0;
-    m_LogoObject = 0;
+    m_DutyPickup = 0;
     m_RecruitState = RecruitState::None;
     m_RecruitmentOpen = false;
-    s_LogoRequested = false;
-    s_LogoAttempts = 0;
+    s_PickupModelRequested = false;
 
-    // Optional override from settings (LogoModelId=xxxx in future ini)
-    // For now default 1226; user can change via code/config later.
-    m_LogoModelId = SSConfig::GetLogoModelId();
-    Log::Info("HQ logo model ID: " + std::to_string(m_LogoModelId));
+    // Duty pickup model — same as Danilo ModPolicia (1210)
+    // Optional override later via settings.ini if needed
+    m_PickupModelId = 1210;
+    Log::Info("HQ duty pickup model ID: " + std::to_string(m_PickupModelId) + " (ModPolicia duty style)");
 }
 
 bool SecretServiceHQ::IsWaitingForRecruitChoice()
@@ -54,7 +52,7 @@ void SecretServiceHQ::Update(int dt)
     if (!m_Initialized) return;
     if (!Mod::m_HasCleoInitialized) return;
 
-    // Retry marker
+    // Retry marker/sphere if needed
     if (m_MarkerHandle == 0 && m_SphereHandle == 0 && s_MarkerAttempts < 5)
     {
         s_MarkerRetryTimer += dt;
@@ -66,33 +64,8 @@ void SecretServiceHQ::Update(int dt)
         }
     }
 
-    // 3D logo object — request model, wait until loaded, then create
-    if (m_LogoObject == 0 && s_LogoAttempts < 8)
-    {
-        if (!s_LogoRequested)
-        {
-            CleoFunctions::REQUEST_MODEL(m_LogoModelId);
-            s_LogoRequested = true;
-            s_LogoLoadTimer = 0;
-            Log::Info("REQUEST_MODEL logo " + std::to_string(m_LogoModelId));
-        }
-
-        s_LogoLoadTimer += dt;
-        if (s_LogoLoadTimer > 400)
-        {
-            s_LogoLoadTimer = 0;
-            if (CleoFunctions::HAS_MODEL_LOADED(m_LogoModelId))
-            {
-                CreateLogoObject();
-            }
-            else
-            {
-                s_LogoAttempts++;
-                CleoFunctions::REQUEST_MODEL(m_LogoModelId);
-                Log::Info("Waiting for logo model load... attempt " + std::to_string(s_LogoAttempts));
-            }
-        }
-    }
+    // Duty pickup: create when near, destroy when far (Danilo Pickup::Update pattern)
+    UpdateDutyPickup(dt);
 
     m_PlayerNearHQ = IsPlayerNearHQ();
 
@@ -189,33 +162,89 @@ void SecretServiceHQ::CreateMarker()
               "  blip=" + std::to_string(m_MarkerHandle));
 }
 
-void SecretServiceHQ::CreateLogoObject()
+// Exact pattern from Danilo1301 ModPolicia Pickup::Update
+// Type 6 pickup of model 1210 floats and spins by itself
+void SecretServiceHQ::UpdateDutyPickup(int dt)
 {
-    if (m_LogoObject != 0) return;
+    if (!CleoFunctions::PLAYER_DEFINED(0))
+        return;
 
-    // Slightly above ground so it sits on the plaza, not buried
-    float x = m_HQPosition.x;
-    float y = m_HQPosition.y;
-    float z = m_HQPosition.z - 0.95f; // bollard sits on ground under marker height
+    CVector playerPos = CleoFunctions::GET_PLAYER_POSITION();
+    float dist = CleoFunctions::DISTANCE_BETWEEN_POINTS(
+        playerPos.x, playerPos.y, playerPos.z,
+        m_HQPosition.x, m_HQPosition.y, m_HQPosition.z);
 
-    int h = CleoFunctions::CREATE_OBJECT(m_LogoModelId, x, y, z);
-    Log::Info("HQ logo object handle (raw): " + std::to_string(h) +
-              " model=" + std::to_string(m_LogoModelId));
-
-    if (h != 0)
+    // Within 100m: keep sphere + floating duty pickup alive
+    if (dist < 100.0f)
     {
-        m_LogoObject = h;
-        CleoFunctions::SET_OBJECT_HEADING(m_LogoObject, 0.0f);
-        CleoFunctions::FREEZE_OBJECT_POSITION(m_LogoObject, true);
-        CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(m_LogoModelId);
-        Log::Info("3D HQ logo object created and frozen in place");
+        if (m_SphereHandle == 0)
+        {
+            m_SphereHandle = CleoFunctions::CREATE_SPHERE(
+                m_HQPosition.x, m_HQPosition.y, m_HQPosition.z, 1.5f);
+            Log::Info("HQ sphere (pickup path): " + std::to_string(m_SphereHandle));
+        }
+
+        if (m_DutyPickup == 0)
+        {
+            if (!s_PickupModelRequested)
+            {
+                CleoFunctions::REQUEST_MODEL(m_PickupModelId);
+                s_PickupModelRequested = true;
+                s_PickupRequestTimer = 0;
+                Log::Info("REQUEST_MODEL duty pickup " + std::to_string(m_PickupModelId));
+            }
+
+            s_PickupRequestTimer += dt;
+            if (s_PickupRequestTimer > 300)
+            {
+                s_PickupRequestTimer = 0;
+                if (CleoFunctions::MODEL_AVAILABLE(m_PickupModelId))
+                {
+                    // type 6 = same as ModPolicia duty / equipment / partner
+                    m_DutyPickup = CleoFunctions::CREATE_PICKUP(
+                        m_PickupModelId, 6,
+                        m_HQPosition.x, m_HQPosition.y, m_HQPosition.z);
+                    Log::Info("HQ duty pickup created (1210 style): handle=" +
+                              std::to_string(m_DutyPickup));
+                    if (m_DutyPickup != 0)
+                        CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(m_PickupModelId);
+                    else
+                    {
+                        // retry next cycle
+                        s_PickupModelRequested = false;
+                        CleoFunctions::REQUEST_MODEL(m_PickupModelId);
+                    }
+                }
+                else
+                {
+                    CleoFunctions::REQUEST_MODEL(m_PickupModelId);
+                }
+            }
+        }
     }
     else
     {
-        Log::Error("CREATE_OBJECT failed for logo model " + std::to_string(m_LogoModelId));
-        s_LogoAttempts++;
-        s_LogoRequested = false; // allow retry
+        // Far away: free handles (Danilo does this beyond 100m)
+        if (m_DutyPickup != 0)
+        {
+            CleoFunctions::DESTROY_PICKUP(m_DutyPickup);
+            m_DutyPickup = 0;
+            s_PickupModelRequested = false;
+            Log::Info("HQ duty pickup destroyed (player far)");
+        }
+        // Keep permanent map blip; only tear down dynamic sphere if we want stream savings
+        // Sphere is also created in CreateMarker — leave it if marker path already made it
     }
+}
+
+void SecretServiceHQ::DestroyDutyPickup()
+{
+    if (m_DutyPickup != 0)
+    {
+        CleoFunctions::DESTROY_PICKUP(m_DutyPickup);
+        m_DutyPickup = 0;
+    }
+    s_PickupModelRequested = false;
 }
 
 void SecretServiceHQ::RemoveMarker()
@@ -230,15 +259,7 @@ void SecretServiceHQ::RemoveMarker()
         CleoFunctions::DISABLE_MARKER(m_MarkerHandle);
         m_MarkerHandle = 0;
     }
-}
-
-void SecretServiceHQ::RemoveLogoObject()
-{
-    if (m_LogoObject != 0)
-    {
-        CleoFunctions::DELETE_OBJECT(m_LogoObject);
-        m_LogoObject = 0;
-    }
+    DestroyDutyPickup();
 }
 
 bool SecretServiceHQ::IsPlayerNearHQ()
