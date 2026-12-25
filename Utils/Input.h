@@ -11,10 +11,11 @@ public:
     static float GetTouchX();
     static float GetTouchY();
 
-    // Internal state
+    // Combined native/CLEO touch state and independent source state.
     static bool m_TouchDown;
     static bool m_PrevTouchDown;
     static bool m_TouchReleased;
+    static bool m_CleoTouchDown;
     static float m_TouchX;
     static float m_TouchY;
 };
