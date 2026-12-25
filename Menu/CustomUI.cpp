@@ -22,10 +22,10 @@
 
 struct RwTexture;
 
-static float g_PX = 360.0f;
-static float g_PY = 25.0f;
-static float g_PW = 500.0f;
-static float g_PH = 480.0f;
+static float g_PX = 280.0f;
+static float g_PY = 20.0f;
+static float g_PW = 520.0f;
+static float g_PH = 500.0f;
 
 static const float PANEL_MIN_W = 400.0f;
 static const float PANEL_MAX_W = 700.0f;
@@ -95,13 +95,27 @@ static void ClampPanel() {
     if (g_PX > 2000.0f) g_PX = 2000.0f;
     if (g_PY > 1200.0f) g_PY = 1200.0f;
 }
+
+// Danilo MenuVSL fixed scale uses GTA space ~1080x580 (see FixPositionX/Y).
+// Touch cache is screen pixels — convert with the inverse of FixPosition.
+static const float GTA_W = 1080.0f;
+static const float GTA_H = 580.0f;
+
 static void GetTouchFixed(float& outX, float& outY) {
     float rawX = Input::GetTouchX();
     float rawY = Input::GetTouchY();
-    if (rawX <= 800.0f && rawY <= 600.0f) { outX = rawX; outY = rawY; return; }
     extern int (*ScreenGetWidth)();
+    extern int (*ScreenGetHeight)();
     int sw = ScreenGetWidth ? ScreenGetWidth() : 0;
-    if (sw > 0) { outX = rawX * (640.0f / (float)sw); outY = rawY * (640.0f / (float)sw); return; }
+    int sh = ScreenGetHeight ? ScreenGetHeight() : 0;
+    if (sw > 0 && sh > 0) {
+        outX = rawX * (GTA_W / (float)sw);
+        outY = rawY * (GTA_H / (float)sh);
+        return;
+    }
+    if (rawX <= GTA_W + 40.0f && rawY <= GTA_H + 40.0f) {
+        outX = rawX; outY = rawY; return;
+    }
     outX = rawX; outY = rawY;
 }
 
@@ -135,17 +149,20 @@ static void DrawHeader(const char* title, const char* subtitle) {
 static void DrawMenuItem(float& y, bool alt, const char* title, const char* sub,
                          bool locked, const char* lockRank, std::function<void()> onClick) {
     auto* mv = MV(); if (!mv) return;
-    const float rx = g_PX + 10, rw = g_PW - 20, rh = 54.0f;
+    const float rx = g_PX + 10, rw = g_PW - 20, rh = 58.0f;
     CRGBA bg = locked ? CRGBA(22, 26, 40, 245) : (alt ? COL_NAVY_ROW2 : COL_NAVY_ROW);
     mv->DrawRect(CVector2D(rx, y), CVector2D(rw, rh), bg);
     mv->DrawRect(CVector2D(rx, y), CVector2D(4.0f, rh), locked ? COL_LOCKED : COL_GOLD);
-    mv->DrawString(title, CVector2D(rx + 12, y + 8), locked ? COL_LOCKED : COL_WHITE, ALIGN_LEFT);
+    mv->DrawString(title, CVector2D(rx + 12, y + 6), locked ? COL_LOCKED : COL_WHITE, ALIGN_LEFT);
+    // Smaller font for subtitles (Danilo SetFontScale)
+    mv->SetFontScale(1.15f, 1.55f);
     if (locked) {
         std::string s = std::string("~y~[LOCK] ") + (lockRank ? lockRank : "higher rank");
-        mv->DrawString(s.c_str(), CVector2D(rx + 12, y + 30), COL_GOLD, ALIGN_LEFT);
+        mv->DrawString(s.c_str(), CVector2D(rx + 12, y + 34), COL_GOLD, ALIGN_LEFT);
     } else if (sub && sub[0]) {
-        mv->DrawString(sub, CVector2D(rx + 12, y + 30), COL_GOLD, ALIGN_LEFT);
+        mv->DrawString(sub, CVector2D(rx + 12, y + 34), COL_GOLD, ALIGN_LEFT);
     }
+    mv->ResetFontScale();
     if (!locked && onClick) AddHit(rx, y, rw, rh, std::move(onClick));
     y += rh + 6.0f;
 }
@@ -358,7 +375,12 @@ static void DrawAgentCmds() {
 void CustomUI::Init() {
     g_ExtraTried = false; g_ExtraTexDelay = 2500; g_AgentOk = false; g_MissionOk = false;
     g_MainPage = 0; g_PanelDragging = false; g_PanelResizing = false;
-    Log::Info("CustomUI::Init — clean filled layout, no overflow");
+    float px, py, pw, ph;
+    if (SSConfig::GetPanelPos(px, py, pw, ph)) {
+        g_PX = px; g_PY = py; g_PW = pw; g_PH = ph;
+        ClampPanel();
+    }
+    Log::Info("CustomUI::Init — panel pos loaded, touch scale 1080x580");
 }
 
 static void* LoadTexSafe(IMenuVSL* mv, const std::string& path, const char* name) {
@@ -400,6 +422,9 @@ void CustomUI::Update(int dt) {
     }
     if (!down && g_Pressing) {
         bool wasDragOrResize = g_PanelDragging || g_PanelResizing;
+        if (wasDragOrResize) {
+            SSConfig::SetPanelPos(g_PX, g_PY, g_PW, g_PH);
+        }
         g_PanelDragging = false; g_PanelResizing = false; g_Pressing = false;
         if (!wasDragOrResize) {
             float dx = tx - g_PressX, dy = ty - g_PressY;
