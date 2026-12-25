@@ -2,7 +2,7 @@ name: Build Secret Service Mod
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "fix/native-touch-api-input" ]
   workflow_dispatch:
 
 jobs:
