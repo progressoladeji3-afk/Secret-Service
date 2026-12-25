@@ -40,12 +40,16 @@ void Mod::Init()
 
 void Mod::CleoInit()
 {
-    Log::Info("Mod::CleoInit() — player defined, CLEO is safe");
+    Log::Info("Mod::CleoInit() - player defined, CLEO is safe");
 
     SecretServiceHQ::CreateMarker();
 
     CleoFunctions::SHOW_TEXT_BOX("SS_RDY");
-    Log::Info("SECRET SERVICE ready — go to LS City Hall red marker (or FBI Rancher).");
+    Log::Info("SECRET SERVICE ready - MenuVSL native input test window will open.");
+
+    // Test window opens automatically so the user does not need the broken
+    // custom floating-logo touch path to reach the input test.
+    Menu::OpenMain();
 
     Log::Info("Mod::CleoInit() complete");
 }
@@ -76,7 +80,8 @@ void Mod::Update(int dt)
         CleoInit();
     }
 
-    Input::Update(dt);
+    // The test menu does not read Secret-Service touch state. MenuVSL's own
+    // input/update loop processes IWindow button events before AddOnUpdate.
     Branding::Update(dt);
     SecretServiceHQ::Update(dt);
     Menu::Update(dt);
@@ -126,9 +131,9 @@ void Mod::Draw()
     SecretServiceHQ::Draw();
     Menu::Draw();
 
-    // Mod::Draw is invoked by MenuVSL AddOnRender after its own PreRenderEnd hook.
+    // The diagnostic window is rendered by MenuVSL itself. Do not draw the
+    // old custom hitbox UI in this input-isolation build.
     Branding::DrawHQWorldLogo();
-    CustomUI::Draw();
     Branding::DrawFloatingLogo();
     Branding::DrawProximityTick();
 }
