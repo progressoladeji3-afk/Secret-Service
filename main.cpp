@@ -1,6 +1,7 @@
 // SECRET SERVICE - GTA SA Android
-// Native C++17 AML mod — no MenuVSL required (SAADOX-safe)
-// HQ visual = Danilo ModPolicia duty pickup (model 1210, floats + spins)
+// Native C++17 AML mod — MenuVSL is OPTIONAL (logo + full menu UI when present).
+// Core HQ / recruitment / duty works without MenuVSL (SAADOX-safe).
+// HQ visual = Danilo ModPolicia duty pickup (model 1247 star / 1210 style)
 
 #include <mod/amlmod.h>
 #include <mod/logger.h>
@@ -12,6 +13,7 @@
 
 #include "Utils/Log.h"
 #include "Utils/Config.h"
+#include "Utils/Branding.h"
 #include "Mod.h"
 #include "opcodes.h"
 
@@ -24,7 +26,7 @@ ISAUtils* sautils = NULL;
 struct CVector2D { float x, y; };
 class CCamera;
 
-MYMODCFG(net.progress.secretservice, SecretService, 0.1.3, Progress)
+MYMODCFG(net.progress.secretservice, SecretService, 0.1.4, Progress)
 
 CVector2D *m_vecCachedPos = nullptr;
 bool *CTouchInterface_m_bTouchDown = nullptr;
@@ -42,6 +44,9 @@ CCamera* camera = nullptr;
 bool* userPaused = nullptr;
 bool* codePaused = nullptr;
 int nGameLoaded = -1;
+
+// Set by OnModLoad if libMenuVSL is present (optional)
+extern void* g_menuVSL;
 
 DECL_HOOK(void*, UpdateGameLogic, uintptr_t a1)
 {
@@ -94,6 +99,13 @@ extern "C" void OnModLoad()
     cleo = (cleo_ifs_t*)GetInterface("CLEO");
     sautils = (ISAUtils*)GetInterface("SAUtils");
 
+    // Optional: MenuVSL for logo sprite + drawn menu panel
+    g_menuVSL = GetInterface("MenuVSL");
+    if (g_menuVSL)
+        Log::Info("MenuVSL interface found — full menu UI + logo enabled");
+    else
+        Log::Info("MenuVSL not found — running without drawn menu (SAADOX-safe)");
+
     if (!cleo)
     {
         Log::Error("CLEO not found! Mod will not work.");
@@ -114,12 +126,13 @@ extern "C" void OnModLoad()
     );
 
     Log::Info("----------------------------");
-    Log::Info("SECRET SERVICE v0.1.3");
+    Log::Info("SECRET SERVICE v0.1.4");
     Log::Info("CLEO version: " + cleoVersion);
     Log::Info("AML version: " + amlVersion);
     Log::Info("SAUtils: " + std::string(sautils ? "yes" : "NO"));
-    Log::Info("MenuVSL: not used (SAADOX-safe)");
-    Log::Info("HQ visual: duty pickup 1210 (ModPolicia style)");
+    Log::Info("MenuVSL: " + std::string(g_menuVSL ? "yes (logo + menu panel)" : "no (text-only fallback)"));
+    Log::Info("HQ visual: duty pickup 1247 star (TXD-replaceable for USSS logo)");
+    Log::Info("Logo file:  assets/ss_logo.png under AML/SecretService/");
     Log::Info("----------------------------");
 
     void* hGTASA = dlopen("libGTASA.so", RTLD_LAZY);
@@ -162,6 +175,11 @@ extern "C" void OnModLoad()
     SSConfig::Load();
     Mod::Init();
 
+    // Bind logo + menu panel if MenuVSL is available
+    Branding::Init();
+
     Log::Info("Load() END - SECRET SERVICE ready");
-    Log::Info("HQ: LS City Hall — duty pickup 1210 + red marker. No MenuVSL.");
+    Log::Info("HQ: LS City Hall — duty pickup + red marker.");
+    if (Branding::HasMenuVSL())
+        Log::Info("Place ss_logo.png in AML/SecretService/assets/ for menu header logo.");
 }
