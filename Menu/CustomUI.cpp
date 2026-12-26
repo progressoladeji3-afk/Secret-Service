@@ -17,7 +17,6 @@
 #include <functional>
 #include <sys/stat.h>
 #include <algorithm>
-#include <cstdio>
 
 struct RwTexture;
 
@@ -332,7 +331,7 @@ static void DrawMain()
     mv->DrawString("Integrity. Vigilance. Excellence.",
                    CVector2D(g_PX + g_PW * 0.5f, g_PY + 372), COL_MUTED, ALIGN_CENTER);
     mv->DrawRect(CVector2D(g_PX + 12, g_PY + 400), CVector2D(g_PW - 24, 2.0f), COL_GOLD_DIM);
-    std::string page = "PAGE " + std::to_string(g_MainPage + 1) + " / 3";
+    std::string page = "PAGE " + std::to_string(g_MainPage + 1) + " / 4";
     mv->DrawString(page, CVector2D(g_PX + g_PW * 0.5f, navY + 8), COL_GOLD, ALIGN_CENTER);
 
     if (g_MainPage == 0)
@@ -396,7 +395,7 @@ static void DrawMain()
         DrawButton(g_PX + 12, navY, 110, 34, "~w~< PREV", COL_BTN_BLUE, []() { g_MainPage = 0; });
         DrawButton(g_PX + g_PW - 122, navY, 110, 34, "~w~NEXT >", COL_BTN_BLUE, []() { g_MainPage = 2; });
     }
-    else
+    else if (g_MainPage == 2)
     {
         bool team = RankAccess::Can(SSFeature::SecurityTeam);
         DrawMainMenuItem(y, false, "~w~7. SECURITY TEAM", "~y~Bodyguards and commands",
@@ -414,6 +413,15 @@ static void DrawMain()
                      []() { Menu::OpenRadio(); }, Icon::Radio);
 
         DrawButton(g_PX + 12, navY, 110, 34, "~w~< PREV", COL_BTN_BLUE, []() { g_MainPage = 1; });
+        DrawButton(g_PX + g_PW - 122, navY, 110, 34, "~w~NEXT >", COL_BTN_BLUE, []() { g_MainPage = 3; });
+    }
+    else
+    {
+        DrawMainMenuItem(y, false, "~w~10. DEPARTMENT SERVICES", "~y~Services and support",
+                     !RankAccess::IsAgent(), "Junior Agent",
+                     []() { Menu::OpenDeptServices(); }, Icon::Shield);
+
+        DrawButton(g_PX + 12, navY, 110, 34, "~w~< PREV", COL_BTN_BLUE, []() { g_MainPage = 2; });
         DrawButton(g_PX + g_PW - 112, navY, 100, 34, "~w~EXIT", CRGBA(50, 55, 75, 255), []() { Menu::Close(); });
     }
 }
@@ -602,24 +610,28 @@ static void DrawDept()
 {
     ClearHits();
     DrawFrame();
-    DrawHeader("~w~DEPARTMENT SERVICES", "~y~SUPPORT");
+    DrawHeader("~w~DEPARTMENT SERVICES", "~y~SERVICES AND SUPPORT");
 
-    float y = g_PY + 78;
-    if (!RankAccess::Can(SSFeature::VehicleManagement))
+    float y = g_PY + 76;
+    if (!RankAccess::IsAgent())
     {
-        DrawTextLine(g_PX + 14, y, "~y~[LOCK] Required:", COL_GOLD);
-        DrawTextLine(g_PX + 14, y + 24,
-            RankAccess::RequiredRankName(SSFeature::VehicleManagement), COL_WHITE);
+        DrawTextLine(g_PX + 14, y, "~r~Join as Junior Agent", COL_RED);
     }
     else
     {
-        DrawMenuItem(y, false, "~w~Security Briefings", "~y~Latest updates",
+        DrawMenuItem(y, false, "~w~Security Briefings", "~y~Latest security updates",
                      false, "", []() { Menu::ShowNotification("Briefings — soon"); }, 54.0f, 6.0f, Icon::Document);
-        DrawMenuItem(y, true, "~w~Equipment", "~y~Authorized gear",
+        DrawMenuItem(y, true, "~w~Training Programs", "~y~Improve your skills",
+                     false, "", []() { Menu::ShowNotification("Training — soon"); }, 54.0f, 6.0f, Icon::Target);
+        DrawMenuItem(y, false, "~w~Equipment Access", "~y~Authorized gear",
                      false, "", []() { Menu::ShowNotification("Equipment — soon"); }, 54.0f, 6.0f, Icon::Gear);
+        DrawMenuItem(y, true, "~w~Special Transport", "~y~Official transport",
+                     false, "", []() { Menu::ShowNotification("Transport — soon"); }, 54.0f, 6.0f, Icon::Car);
+        DrawMenuItem(y, false, "~w~Emergency Support", "~y~Immediate assistance",
+                     false, "", []() { Menu::ShowNotification("Emergency support — soon"); }, 54.0f, 6.0f, Icon::Radio);
     }
 
-    DrawButton(g_PX + 14, g_PY + g_PH - 58, 120, 36, "~w~BACK", COL_BTN_BLUE, []() { Menu::OpenMain(); });
+    DrawButton(g_PX + 14, g_PY + g_PH - 52, 120, 36, "~w~BACK", COL_BTN_BLUE, []() { Menu::OpenMain(); });
 }
 
 static void DrawAgentCmds()
@@ -784,19 +796,5 @@ void CustomUI::Draw()
     case MenuState::DeptServices:  DrawDept(); break;
     case MenuState::AgentCommands: DrawAgentCmds(); break;
     default: break;
-    }
-
-    // Temporary touch check: red dot where the menu thinks the finger is.
-    if (Input::IsTouchDown())
-    {
-        float tx, ty, sx, sy;
-        bool measured;
-        Input::GetTouchMenu(tx, ty);
-        Input::GetScaleInfo(sx, sy, measured);
-        mv->DrawRect(CVector2D(tx - 6, ty - 6), CVector2D(12, 12), CRGBA(255, 0, 0, 255));
-        char info[96];
-        snprintf(info, sizeof(info), "touch %d,%d  scale %.2f,%.2f %s",
-                 (int)Input::GetTouchX(), (int)Input::GetTouchY(), sx, sy, measured ? "M" : "E");
-        mv->DrawString(info, CVector2D(g_PX, g_PY + g_PH + 8), COL_WHITE, ALIGN_LEFT);
     }
 }
