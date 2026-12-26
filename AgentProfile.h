@@ -26,8 +26,8 @@ public:
     static std::string m_AgentName;
 
     static void Load();
-    static void Save();
-    static void CreateNewProfile();
+    static bool Save();
+    static bool CreateNewProfile();
     static bool HasProfile();
 
     static std::string GetRankName();
