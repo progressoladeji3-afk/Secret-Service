@@ -9,6 +9,8 @@
 #include "SecretServiceHQ.h"
 #include "Menu/Menu.h"
 #include "Menu/Draw.h"
+#include "menuvsl/IMenuVSL.h"
+#include <vector>
 
 unsigned int Mod::m_TimePassed = 0;
 bool Mod::m_Enabled = false;
@@ -18,6 +20,7 @@ bool Mod::m_HasCleoInitialized = false;
 
 static const int MODEL_FBI_RANCHER = 490;
 static const float FBI_NEAR_DIST = 6.0f;
+static int s_FbiScanTimer = 500;
 
 void Mod::Init()
 {
@@ -58,8 +61,17 @@ static bool IsNearFBIRancher()
     if (playerPos.x == 0.0f && playerPos.y == 0.0f)
         return false;
 
-    (void)MODEL_FBI_RANCHER;
-    (void)FBI_NEAR_DIST;
+    IMenuVSL* mv = reinterpret_cast<IMenuVSL*>(Branding::GetMenuVSL());
+    if (!mv) return false;
+    const std::vector<MVehicle> vehicles = mv->GetVehicles();
+    for (const MVehicle& vehicle : vehicles) {
+        if (vehicle.hVehicle <= 0) continue;
+        if (CleoFunctions::GET_CAR_MODEL(vehicle.hVehicle) != MODEL_FBI_RANCHER) continue;
+        float vx = 0.0f, vy = 0.0f, vz = 0.0f;
+        CleoFunctions::GET_CAR_COORDINATES(vehicle.hVehicle, &vx, &vy, &vz);
+        if (CleoFunctions::DISTANCE_BETWEEN_POINTS(playerPos.x, playerPos.y, playerPos.z, vx, vy, vz) <= FBI_NEAR_DIST)
+            return true;
+    }
     return false;
 }
 
@@ -88,8 +100,11 @@ void Mod::Update(int dt)
     if (Menu::m_Visible)
         return;
 
-    bool nearFBI = IsNearFBIRancher();
-    Branding::SetNearFBI(nearFBI);
+    s_FbiScanTimer += dt;
+    if (s_FbiScanTimer >= 500) {
+        s_FbiScanTimer = 0;
+        Branding::SetNearFBI(IsNearFBIRancher());
+    }
 
     bool openMenu = false;
 
@@ -138,12 +153,15 @@ void Mod::JoinAgency()
 {
     if (m_IsAgent) return;
 
-    AgentProfile::CreateNewProfile();
+    const bool profileSaved = AgentProfile::CreateNewProfile();
     m_IsAgent = true;
     Branding::UnlockFloatingLogo();
 
     Log::Info("Player has joined the Secret Service as Junior Agent");
-    Menu::ShowNotification("Welcome to the Secret Service, Agent.");
+    if (profileSaved)
+        Menu::ShowNotification("Welcome to the Secret Service, Agent.");
+    else
+        Menu::ShowNotification("WARNING: Profile could not be saved. It may not persist after restart.");
     CleoFunctions::SHOW_TEXT_BOX("SS_YES");
 }
 
