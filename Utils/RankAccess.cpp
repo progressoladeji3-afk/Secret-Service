@@ -18,8 +18,9 @@ static int MinRank(SSFeature f)
     case SSFeature::SecurityPatrol:
         return 0; // Junior Agent
 
-    case SSFeature::AvailableAssignments:
     case SSFeature::ActiveAssignment:
+        return 0; // Junior Agent
+    case SSFeature::AvailableAssignments:
     case SSFeature::VipEscort:
         return 1; // Special Agent
 
