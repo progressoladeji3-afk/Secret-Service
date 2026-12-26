@@ -17,6 +17,7 @@
 #include <functional>
 #include <sys/stat.h>
 #include <algorithm>
+#include <cstdio>
 
 struct RwTexture;
 
@@ -783,5 +784,19 @@ void CustomUI::Draw()
     case MenuState::DeptServices:  DrawDept(); break;
     case MenuState::AgentCommands: DrawAgentCmds(); break;
     default: break;
+    }
+
+    // Temporary touch check: red dot where the menu thinks the finger is.
+    if (Input::IsTouchDown())
+    {
+        float tx, ty, sx, sy;
+        bool measured;
+        Input::GetTouchMenu(tx, ty);
+        Input::GetScaleInfo(sx, sy, measured);
+        mv->DrawRect(CVector2D(tx - 6, ty - 6), CVector2D(12, 12), CRGBA(255, 0, 0, 255));
+        char info[96];
+        snprintf(info, sizeof(info), "touch %d,%d  scale %.2f,%.2f %s",
+                 (int)Input::GetTouchX(), (int)Input::GetTouchY(), sx, sy, measured ? "M" : "E");
+        mv->DrawString(info, CVector2D(g_PX, g_PY + g_PH + 8), COL_WHITE, ALIGN_LEFT);
     }
 }

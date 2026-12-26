@@ -15,6 +15,7 @@
 #include "Utils/Branding.h"
 #include "Menu/Draw.h"
 #include "Mod.h"
+#include "Utils/Input.h"
 #include "opcodes.h"
 
 #include "cleo.h"
@@ -169,6 +170,8 @@ extern "C" void OnModLoad()
         Log::Error("CTouchInterface_m_bTouchDown not resolved");
     else
         Log::Info("Touch down pointer resolved");
+
+    Input::InstallScaleProbe((void*)aml->GetSym(hGTASA, "_ZN9CSprite2d8DrawRectERK5CRectRK5CRGBA"));
 
     Draw::Init(); // optional rects only; MenuVSL handles real UI
 

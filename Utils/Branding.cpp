@@ -144,6 +144,12 @@ void Branding::Init()
     CustomUI::Init();
 
     menuVSL->AddOnRender([]() {
+        // Invisible, off-screen rectangle used to measure the menu scale.
+        menuVSL->SetDrawWithFixedScale(true);
+        Input::BeginScaleProbe();
+        menuVSL->DrawRect(CVector2D(5000, 5000), CVector2D(1000, 1000), CRGBA(0, 0, 0, 0));
+        Input::EndScaleProbe(1000.0f, 1000.0f);
+
         Branding::DrawHQWorldLogo();
         CustomUI::Draw();
         Branding::DrawFloatingLogo();

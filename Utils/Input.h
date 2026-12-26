@@ -13,6 +13,12 @@ public:
     // Touch position in the same coordinates the menu is drawn in.
     static void GetTouchMenu(float& x, float& y);
 
+    // Measures the menu scale from what is really drawn on screen.
+    static void InstallScaleProbe(void* drawRectAddr);
+    static void BeginScaleProbe();
+    static void EndScaleProbe(float unitsW, float unitsH);
+    static void GetScaleInfo(float& sx, float& sy, bool& measured);
+
     // Internal state
     static bool m_TouchDown;
     static bool m_PrevTouchDown;

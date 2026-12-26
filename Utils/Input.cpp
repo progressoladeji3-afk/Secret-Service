@@ -3,6 +3,7 @@
 
 #include <mod/amlmod.h>
 #include <dlfcn.h>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -75,6 +76,46 @@ extern void* g_menuVSL;
 extern int (*ScreenGetWidth)();
 extern int (*ScreenGetHeight)();
 
+static float s_MeasuredX = 0.0f, s_MeasuredY = 0.0f;
+static bool s_Probing = false;
+static float s_ProbeW = 0.0f, s_ProbeH = 0.0f;
+
+// GTA's CSprite2d::DrawRect. MenuVSL sends every rectangle through it, already
+// converted to screen pixels (left, top, right, bottom).
+static void (*s_DrawRectOrig)(const float* rect, const void* color) = nullptr;
+static void DrawRectHook(const float* rect, const void* color)
+{
+    if (s_Probing && rect)
+    {
+        s_ProbeW = fabsf(rect[2] - rect[0]);
+        s_ProbeH = fabsf(rect[3] - rect[1]);
+    }
+    s_DrawRectOrig(rect, color);
+}
+
+void Input::InstallScaleProbe(void* drawRectAddr)
+{
+    if (!drawRectAddr) { Log::Error("Scale probe: DrawRect not found"); return; }
+    aml->Hook(drawRectAddr, (void*)&DrawRectHook, (void**)&s_DrawRectOrig);
+}
+
+void Input::BeginScaleProbe()
+{
+    s_ProbeW = s_ProbeH = 0.0f;
+    s_Probing = true;
+}
+
+void Input::EndScaleProbe(float unitsW, float unitsH)
+{
+    s_Probing = false;
+    if (s_ProbeW <= 0.0f || s_ProbeH <= 0.0f) return;
+    float x = s_ProbeW / unitsW, y = s_ProbeH / unitsH;
+    if (s_MeasuredX <= 0.0f)
+        Log::Info("Measured menu scale: " + std::to_string(x) + " x " + std::to_string(y));
+    s_MeasuredX = x;
+    s_MeasuredY = y;
+}
+
 // Reads a number such as "menu_screen_width" : 1080.0 from MenuVSL's settings.
 static float ReadMenuSetting(const std::string& json, const char* key, float fallback)
 {
@@ -139,7 +180,15 @@ static void GetMenuScale(float& sx, float& sy)
 void Input::GetTouchMenu(float& x, float& y)
 {
     float sx, sy;
-    GetMenuScale(sx, sy);
+    bool measured;
+    GetScaleInfo(sx, sy, measured);
     x = m_TouchX / sx;
     y = m_TouchY / sy;
+}
+
+void Input::GetScaleInfo(float& sx, float& sy, bool& measured)
+{
+    measured = s_MeasuredX > 0.0f;
+    if (measured) { sx = s_MeasuredX; sy = s_MeasuredY; }
+    else GetMenuScale(sx, sy);
 }
