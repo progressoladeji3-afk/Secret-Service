@@ -15,6 +15,7 @@ public:
     static bool m_TouchDown;
     static bool m_PrevTouchDown;
     static bool m_TouchReleased;
+    static bool m_ExternalTouchDown;
     static float m_TouchX;
     static float m_TouchY;
 };

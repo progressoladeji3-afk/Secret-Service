@@ -415,7 +415,9 @@ void CustomUI::Update(int dt) {
             float dx = tx - g_PressX, dy = ty - g_PressY;
             if (dx * dx + dy * dy < 36 * 36) {
                 for (auto it = g_Hits.rbegin(); it != g_Hits.rend(); ++it) {
-                    if (PointIn(tx, ty, it->x, it->y, it->w, it->h)) {
+                    // Hit-test against the original press point. Some GTA SA builds reset
+                    // the cached touch position as soon as the finger is lifted.
+                    if (PointIn(g_PressX, g_PressY, it->x, it->y, it->w, it->h)) {
                         auto onClick = it->onClick;
                         if (onClick) onClick();
                         break;
