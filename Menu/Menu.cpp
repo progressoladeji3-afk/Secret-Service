@@ -28,12 +28,8 @@ void Menu::Update(int dt)
             m_NotificationText.clear();
     }
 
-    extern bool* userPaused; extern bool* codePaused;
-    bool paused = (userPaused && *userPaused) || (codePaused && *codePaused);
-    if (m_Visible && !paused)
+    if (m_Visible)
         CustomUI::Update(dt);
-    else
-        CustomUI::HideTouchButtons();
 }
 
 void Menu::Draw()

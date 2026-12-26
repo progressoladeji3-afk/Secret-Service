@@ -41,20 +41,9 @@ static const float TAP_SLOP = 16.0f;
 
 static const float LOGO_MIN = 2.0f;
 static const float LOGO_MAX_X = 2400.0f;
+static const float LOGO_MAX_Y = 1400.0f;
 
-static void TouchToFixed(float& x, float& y)
-{
-    extern int (*ScreenGetWidth)();
-    extern int (*ScreenGetHeight)();
-    int sw = ScreenGetWidth ? ScreenGetWidth() : 0;
-    int sh = ScreenGetHeight ? ScreenGetHeight() : 0;
-    if (sw > 0 && sh > 0)
-    {
-        x = x * (1080.0f / (float)sw);
-        y = y * (580.0f / (float)sh);
-    }
-}
-
+// Only show floating logo after the player has visited HQ (or closed a menu once)
 static bool g_FloatingUnlocked = false;
 
 bool Branding::HasMenuVSL()
@@ -93,9 +82,8 @@ bool Branding::IsFloatingUnlocked()
 
 static bool PointInLogo(float x, float y)
 {
-    const float pad = 12.0f;
-    return x >= (g_LogoX - pad) && x <= (g_LogoX + LOGO_SIZE + pad)
-        && y >= (g_LogoY - pad) && y <= (g_LogoY + LOGO_SIZE + pad);
+    return x >= g_LogoX && x <= g_LogoX + LOGO_SIZE
+        && y >= g_LogoY && y <= g_LogoY + LOGO_SIZE;
 }
 
 static bool IsGamePaused()
@@ -154,10 +142,12 @@ void Branding::Init()
 
     CustomUI::Init();
 
-    // Do NOT rely on MenuVSL AddOnRender — SAADOX and other graphics mods
-    // often break it. Drawing is done from Mod::Draw (PreRenderEnd) instead.
-    // MenuVSL is still used only as a DrawRect/DrawString API when available.
-    Log::Info("Branding: UI draw path = Mod::Draw (SAADOX-safe)");
+    menuVSL->AddOnRender([]() {
+        Branding::DrawHQWorldLogo();
+        CustomUI::Draw();
+        Branding::DrawFloatingLogo();
+        Branding::DrawProximityTick();
+    });
 }
 
 void Branding::Update(int dt)
@@ -174,6 +164,7 @@ void Branding::Update(int dt)
     if (!Mod::m_HasCleoInitialized) return;
     if (IsGamePaused()) return;
 
+    // Unlock floating logo the first time player is near HQ
     if (!g_FloatingUnlocked && SecretServiceHQ::m_PlayerNearHQ)
         g_FloatingUnlocked = true;
 
@@ -188,7 +179,6 @@ void Branding::Update(int dt)
 
     float tx = Input::GetTouchX();
     float ty = Input::GetTouchY();
-    TouchToFixed(tx, ty);
     bool down = Input::IsTouchDown();
 
     if (down && !g_PressOnLogo && PointInLogo(tx, ty))
@@ -218,7 +208,7 @@ void Branding::Update(int dt)
             if (g_LogoX < LOGO_MIN) g_LogoX = LOGO_MIN;
             if (g_LogoY < LOGO_MIN) g_LogoY = LOGO_MIN;
             if (g_LogoX > LOGO_MAX_X) g_LogoX = LOGO_MAX_X;
-            if (g_LogoY > 1400.0f) g_LogoY = 1400.0f;
+            if (g_LogoY > LOGO_MAX_Y) g_LogoY = LOGO_MAX_Y;
         }
     }
 
@@ -298,6 +288,7 @@ void Branding::DrawFloatingLogo()
     }
 }
 
+// Danilo-style proximity tick when near FBI Rancher or HQ (before floating unlocked)
 static bool g_NearFBI = false;
 static float g_TickX = 560.0f;
 static float g_TickY = 200.0f;
@@ -318,6 +309,7 @@ void Branding::DrawProximityTick()
     if (Mod::m_IsAgent) return;
     if (!g_NearFBI && !SecretServiceHQ::m_PlayerNearHQ) return;
 
+    // Only show the tick when the floating logo is not yet unlocked OR when near FBI car
     if (!g_NearFBI && g_FloatingUnlocked) return;
 
     menuVSL->SetDrawWithFixedScale(true);
@@ -325,14 +317,15 @@ void Branding::DrawProximityTick()
     float x = g_TickX;
     float y = g_TickY;
 
+    // Green checkmark button (Danilo style)
     menuVSL->DrawRect(CVector2D(x - 3, y - 3), CVector2D(TICK_SIZE + 6, TICK_SIZE + 6), CRGBA(0, 0, 0, 160));
     menuVSL->DrawRect(CVector2D(x, y), CVector2D(TICK_SIZE, TICK_SIZE), CRGBA(20, 140, 60, 230));
     menuVSL->DrawString("~w~✓", CVector2D(x + TICK_SIZE * 0.5f, y + TICK_SIZE * 0.28f),
                         CRGBA(255, 255, 255, 255), ALIGN_CENTER);
 
+    // Touch handling for the tick
     float tx = Input::GetTouchX();
     float ty = Input::GetTouchY();
-    TouchToFixed(tx, ty);
     bool down = Input::IsTouchDown();
 
     bool inTick = (tx >= x && tx <= x + TICK_SIZE && ty >= y && ty <= y + TICK_SIZE);

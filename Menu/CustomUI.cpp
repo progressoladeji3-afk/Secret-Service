@@ -11,7 +11,6 @@
 #include "../Utils/RankAccess.h"
 
 #include "menuvsl/IMenuVSL.h"
-#include "menuvsl/IScreenButton.h"
 
 #include <string>
 #include <vector>
@@ -20,7 +19,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <cstdio>
 
 struct RwTexture;
 
@@ -63,11 +61,7 @@ static bool g_PanelResizing = false;
 static float g_PanelDragOffX = 0, g_PanelDragOffY = 0;
 static float g_ResizeStartW = 0, g_ResizeStartH = 0;
 static float g_ResizeStartTX = 0, g_ResizeStartTY = 0;
-static int g_DownMs = 0;
-static bool g_Classified = false;
-// The game can report the previous touch position for the first frame of a
-// new touch, so wait this long before deciding what the finger landed on.
-static const int TOUCH_SETTLE_MS = 40;
+static bool g_TouchConsumed = false;
 
 static CSprite2d g_AgentSprite;
 static CSprite2d g_MissionSprite;
@@ -105,95 +99,14 @@ static void ClampPanel() {
 static const float GTA_W = 1080.0f;
 static const float GTA_H = 580.0f;
 
-static void GetScreenSize(int& sw, int& sh) {
+static void GetTouchFixed(float& outX, float& outY) {
+    float rawX = Input::GetTouchX();
+    float rawY = Input::GetTouchY();
+    if (rawX <= 800.0f && rawY <= 600.0f) { outX = rawX; outY = rawY; return; }
     extern int (*ScreenGetWidth)();
-    extern int (*ScreenGetHeight)();
-    sw = ScreenGetWidth ? ScreenGetWidth() : 0;
-    sh = ScreenGetHeight ? ScreenGetHeight() : 0;
-}
-
-static void FixedToScreen(float& x, float& y) {
-    int sw, sh; GetScreenSize(sw, sh);
-    if (sw > 0 && sh > 0) {
-        x = x * ((float)sw / GTA_W);
-        y = y * ((float)sh / GTA_H);
-    }
-}
-
-static void ScreenToFixed(float& x, float& y) {
-    int sw, sh; GetScreenSize(sw, sh);
-    if (sw > 0 && sh > 0) {
-        x = x * (GTA_W / (float)sw);
-        y = y * (GTA_H / (float)sh);
-    }
-}
-
-static bool TouchInFixedRect(float rawX, float rawY, float fx, float fy, float fw, float fh, float pad = 12.0f) {
-    float x1 = fx, y1 = fy, x2 = fx + fw, y2 = fy + fh;
-    FixedToScreen(x1, y1);
-    FixedToScreen(x2, y2);
-    if (x2 < x1) { float t = x1; x1 = x2; x2 = t; }
-    if (y2 < y1) { float t = y1; y1 = y2; y2 = t; }
-    return rawX >= (x1 - pad) && rawX <= (x2 + pad) && rawY >= (y1 - pad) && rawY <= (y2 + pad);
-}
-
-static void GetTouchRaw(float& outX, float& outY) {
-    outX = Input::GetTouchX();
-    outY = Input::GetTouchY();
-}
-
-// Button presses are detected by MenuVSL: an invisible MenuVSL screen button
-// sits exactly over each button we draw. The look of the menu is unchanged.
-static const int MAX_TOUCH_BUTTONS = 12;
-static IScreenButton* g_TouchButtons[MAX_TOUCH_BUTTONS] = {};
-static int g_PendingTap = -1;
-static bool g_Dragged = false;
-
-static bool WriteBlankPng(const std::string& path) {
-    static const unsigned char png[] = {
-        0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00,0x00,0x00,0x0d,0x49,0x48,0x44,0x52,
-        0x00,0x00,0x00,0x08,0x00,0x00,0x00,0x08,0x08,0x06,0x00,0x00,0x00,0xc4,0x0f,0xbe,
-        0x8b,0x00,0x00,0x00,0x0d,0x49,0x44,0x41,0x54,0x78,0xda,0x63,0x60,0x18,0x05,0x20,
-        0x00,0x00,0x01,0x08,0x00,0x01,0x5d,0xb7,0x19,0x0d,0x00,0x00,0x00,0x00,0x49,0x45,
-        0x4e,0x44,0xae,0x42,0x60,0x82 };
-    FILE* file = fopen(path.c_str(), "wb");
-    if (!file) return false;
-    bool ok = fwrite(png, 1, sizeof(png), file) == sizeof(png);
-    fclose(file);
-    return ok;
-}
-
-static void CreateTouchButtons() {
-    if (g_TouchButtons[0]) return;
-    auto* mv = MV(); if (!mv) return;
-    std::string path = SSConfig::GetConfigFolder() + "/assets/touch_blank.png";
-    if (!WriteBlankPng(path)) { Log::Error("CustomUI: cannot write " + path); return; }
-    for (int i = 0; i < MAX_TOUCH_BUTTONS; ++i) {
-        IScreenButton* b = mv->AddScreenButton(CVector2D(-5000.0f, -5000.0f), path, CVector2D(1.0f, 1.0f));
-        if (!b) return;
-        b->onClick = [i]() { g_PendingTap = i; };
-        g_TouchButtons[i] = b;
-    }
-    Log::Info("CustomUI: MenuVSL touch buttons ready");
-}
-
-// Move the MenuVSL buttons over what is on screen now.
-static void PlaceTouchButtons() {
-    for (int i = 0; i < MAX_TOUCH_BUTTONS; ++i) {
-        IScreenButton* b = g_TouchButtons[i];
-        if (!b) continue;
-        if (i < (int)g_Hits.size()) {
-            const HitBtn& h = g_Hits[i];
-            float cx = h.x + h.w * 0.5f, cy = h.y + h.h * 0.5f;
-            float w = h.w, ht = h.h;
-            FixedToScreen(cx, cy);
-            FixedToScreen(w, ht);
-            b->m_Position = CVector2D(cx, cy);
-            b->m_Size = CVector2D(w, ht);
-        } else {
-            b->m_Position = CVector2D(-5000.0f, -5000.0f);
-        }
-    }
+    int sw = ScreenGetWidth ? ScreenGetWidth() : 0;
+    if (sw > 0) { outX = rawX * (640.0f / (float)sw); outY = rawY * (640.0f / (float)sw); return; }
+    outX = rawX; outY = rawY;
 }
 
 static void DrawFrame() {
@@ -480,94 +393,34 @@ void CustomUI::TryLoadExtraTextures() {
 }
 
 void CustomUI::Update(int dt) {
-    if (!Menu::m_Visible) return;
+    if (!Menu::m_Visible) return; if (!MV()) return;
     extern bool* userPaused; extern bool* codePaused;
     if ((userPaused && *userPaused) || (codePaused && *codePaused)) return;
     if (!g_ExtraTried) { g_ExtraTexDelay -= dt; if (g_ExtraTexDelay <= 0) TryLoadExtraTextures(); }
-
-    CreateTouchButtons();
-
-    // Run the press MenuVSL reported.
-    if (g_PendingTap >= 0) {
-        int tapped = g_PendingTap;
-        g_PendingTap = -1;
-        if (!g_Dragged && tapped < (int)g_Hits.size()) {
-            auto action = g_Hits[tapped].onClick;
-            if (action) action();
-            if (!Menu::m_Visible) HideTouchButtons();
-            return;
-        }
-    }
-
-    float rawX, rawY;
-    GetTouchRaw(rawX, rawY);
-    bool down = Input::IsTouchDown();
-
-    float fx = rawX, fy = rawY;
-    ScreenToFixed(fx, fy);
-
-    bool inHeader = TouchInFixedRect(rawX, rawY, g_PX, g_PY, g_PW, 64.0f, 16.0f);
-    bool inGrip = TouchInFixedRect(rawX, rawY, g_PX + g_PW - 40.0f, g_PY + g_PH - 40.0f, 44.0f, 44.0f, 16.0f);
-
+    float tx, ty; GetTouchFixed(tx, ty); bool down = Input::IsTouchDown();
+    bool inHeader = PointIn(tx, ty, g_PX, g_PY, g_PW, 64.0f);
+    bool inGrip = PointIn(tx, ty, g_PX + g_PW - 36.0f, g_PY + g_PH - 36.0f, 36.0f, 36.0f);
     if (down && !g_Pressing) {
-        g_Pressing = true;
-        g_Dragged = false;
-        g_Classified = false;
-        g_DownMs = 0;
-        g_PanelDragging = false;
-        g_PanelResizing = false;
+        g_Pressing = true; g_PressX = tx; g_PressY = ty; g_TouchConsumed = false;
+        if (inGrip) { g_PanelResizing = true; g_ResizeStartW = g_PW; g_ResizeStartH = g_PH; g_ResizeStartTX = tx; g_ResizeStartTY = ty; g_TouchConsumed = true; }
+        else if (inHeader) { g_PanelDragging = true; g_PanelDragOffX = tx - g_PX; g_PanelDragOffY = ty - g_PY; g_TouchConsumed = true; }
     }
-    if (down && !g_Classified) {
-        g_DownMs += dt;
-        if (g_DownMs >= TOUCH_SETTLE_MS) {
-            g_Classified = true;
-            g_PressX = fx; g_PressY = fy;
-            if (inGrip) {
-                g_PanelResizing = true;
-                g_ResizeStartW = g_PW; g_ResizeStartH = g_PH;
-                g_ResizeStartTX = fx; g_ResizeStartTY = fy;
-            } else if (inHeader) {
-                g_PanelDragging = true;
-                g_PanelDragOffX = fx - g_PX;
-                g_PanelDragOffY = fy - g_PY;
-            }
-        }
-    }
-    if (down) {
-        if (g_PanelDragging || g_PanelResizing) {
-            float dx = fx - g_PressX, dy = fy - g_PressY;
-            if (dx * dx + dy * dy >= 20.0f * 20.0f) g_Dragged = true;
-        }
-        if (g_PanelResizing) {
-            g_PW = g_ResizeStartW + (fx - g_ResizeStartTX);
-            g_PH = g_ResizeStartH + (fy - g_ResizeStartTY);
-            ClampPanel();
-        } else if (g_PanelDragging) {
-            g_PX = fx - g_PanelDragOffX;
-            g_PY = fy - g_PanelDragOffY;
-            ClampPanel();
-        }
+    if (down && g_Pressing) {
+        if (g_PanelResizing) { g_PW = g_ResizeStartW + (tx - g_ResizeStartTX); g_PH = g_ResizeStartH + (ty - g_ResizeStartTY); ClampPanel(); g_TouchConsumed = true; }
+        else if (g_PanelDragging) { g_PX = tx - g_PanelDragOffX; g_PY = ty - g_PanelDragOffY; ClampPanel(); g_TouchConsumed = true; }
     }
     if (!down && g_Pressing) {
         bool wasDragOrResize = g_PanelDragging || g_PanelResizing;
-        if (wasDragOrResize)
-            SSConfig::SetPanelPos(g_PX, g_PY, g_PW, g_PH);
-        g_PanelDragging = false;
-        g_PanelResizing = false;
-        g_Pressing = false;
-
-        if (wasDragOrResize && g_Classified) {
-            float dx = fx - g_PressX, dy = fy - g_PressY;
-            // A real drag must not also press the button it ends on.
-            if (dx * dx + dy * dy >= 20.0f * 20.0f) g_Dragged = true;
+        if (wasDragOrResize) SSConfig::SetPanelPos(g_PX, g_PY, g_PW, g_PH);
+        g_PanelDragging = false; g_PanelResizing = false; g_Pressing = false;
+        if (!wasDragOrResize) {
+            float dx = tx - g_PressX, dy = ty - g_PressY;
+            if (dx * dx + dy * dy < 36 * 36) {
+                for (auto it = g_Hits.rbegin(); it != g_Hits.rend(); ++it)
+                    if (PointIn(tx, ty, it->x, it->y, it->w, it->h)) { if (it->onClick) it->onClick(); break; }
+            }
         }
     }
-}
-
-void CustomUI::HideTouchButtons() {
-    g_PendingTap = -1;
-    ClearHits();
-    PlaceTouchButtons();
 }
 
 void CustomUI::Draw() {
@@ -586,5 +439,4 @@ void CustomUI::Draw() {
     case MenuState::AgentCommands: DrawAgentCmds(); break;
     default: break;
     }
-    PlaceTouchButtons();
 }

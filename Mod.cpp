@@ -9,7 +9,6 @@
 #include "SecretServiceHQ.h"
 #include "Menu/Menu.h"
 #include "Menu/Draw.h"
-#include "Menu/CustomUI.h"
 
 unsigned int Mod::m_TimePassed = 0;
 bool Mod::m_Enabled = false;
@@ -125,12 +124,6 @@ void Mod::Draw()
 
     SecretServiceHQ::Draw();
     Menu::Draw();
-
-    // Draw UI from OUR PreRenderEnd so SAADOX cannot kill MenuVSL AddOnRender.
-    Branding::DrawHQWorldLogo();
-    CustomUI::Draw();
-    Branding::DrawFloatingLogo();
-    Branding::DrawProximityTick();
 }
 
 void Mod::ToggleDuty(bool onDuty)
