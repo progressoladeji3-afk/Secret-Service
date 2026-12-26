@@ -20,16 +20,19 @@
 
 struct RwTexture;
 
-// Movable / resizable panel (defaults on the right, wider so text fits)
+extern bool* userPaused;
+extern bool* codePaused;
+
+static bool IsGamePaused()
+{
+    return (userPaused && *userPaused) || (codePaused && *codePaused);
+}
+
+// Movable panel (fixed dimensions; header remains the drag handle)
 static float g_PX = 480.0f;
 static float g_PY = 40.0f;
 static float g_PW = 460.0f;
 static float g_PH = 460.0f;
-
-static const float PANEL_MIN_W = 340.0f;
-static const float PANEL_MAX_W = 700.0f;
-static const float PANEL_MIN_H = 360.0f;
-static const float PANEL_MAX_H = 620.0f;
 
 static const CRGBA COL_NAVY(8, 22, 60, 250);
 static const CRGBA COL_NAVY_ROW(14, 34, 82, 240);
@@ -58,13 +61,9 @@ static int g_ExtraTexDelay = 2500;
 static bool g_ExtraTried = false;
 static int g_MainPage = 0;
 
-// Panel drag / resize
+// Header dragging only; panel dimensions remain fixed.
 static bool g_PanelDragging = false;
-static bool g_PanelResizing = false;
 static float g_PanelDragOffX = 0, g_PanelDragOffY = 0;
-static float g_ResizeStartW = 0, g_ResizeStartH = 0;
-static float g_ResizeStartTX = 0, g_ResizeStartTY = 0;
-static bool g_TouchConsumed = false; // drag/resize ate this gesture
 
 static CSprite2d g_AgentSprite;
 static CSprite2d g_MissionSprite;
@@ -99,12 +98,8 @@ static bool PointIn(float px, float py, float x, float y, float w, float h)
     return px >= x && px <= x + w && py >= y && py <= y + h;
 }
 
-static void ClampPanel()
+static void ClampPanelPosition()
 {
-    if (g_PW < PANEL_MIN_W) g_PW = PANEL_MIN_W;
-    if (g_PW > PANEL_MAX_W) g_PW = PANEL_MAX_W;
-    if (g_PH < PANEL_MIN_H) g_PH = PANEL_MIN_H;
-    if (g_PH > PANEL_MAX_H) g_PH = PANEL_MAX_H;
     if (g_PX < 4.0f) g_PX = 4.0f;
     if (g_PY < 4.0f) g_PY = 4.0f;
     if (g_PX > 2000.0f) g_PX = 2000.0f;
@@ -119,12 +114,6 @@ static void DrawFrame()
     mv->DrawRect(CVector2D(g_PX, g_PY), CVector2D(g_PW, g_PH), COL_NAVY);
     mv->DrawRect(CVector2D(g_PX, g_PY), CVector2D(g_PW, 3.0f), COL_GOLD);
     mv->DrawRect(CVector2D(g_PX, g_PY + g_PH - 3.0f), CVector2D(g_PW, 3.0f), COL_GOLD_DIM);
-
-    // Resize grip (bottom-right corner)
-    float gx = g_PX + g_PW - 22.0f;
-    float gy = g_PY + g_PH - 22.0f;
-    mv->DrawRect(CVector2D(gx, gy), CVector2D(18.0f, 18.0f), CRGBA(255, 200, 40, 180));
-    mv->DrawString("~y~+", CVector2D(gx + 9.0f, gy + 2.0f), COL_WHITE, ALIGN_CENTER);
 }
 
 static void DrawHeader(const char* title, const char* subtitle)
@@ -161,7 +150,7 @@ static void DrawMenuItem(float& y, bool alt, const char* title, const char* yell
 
     const float rx = g_PX + 10;
     const float rw = g_PW - 20;
-    const float rh = 54.0f;
+    const float rh = 76.0f;
 
     CRGBA bg = locked ? CRGBA(25, 28, 40, 240) : (alt ? COL_NAVY_ROW2 : COL_NAVY_ROW);
     mv->DrawRect(CVector2D(rx, y), CVector2D(rw, rh), bg);
@@ -186,7 +175,7 @@ static void DrawMenuItem(float& y, bool alt, const char* title, const char* yell
     if (!locked && onClick)
         AddHit(rx, y, rw, rh, std::move(onClick));
 
-    y += rh + 6.0f;
+    y += rh + 10.0f;
 }
 
 static void DrawButton(float x, float y, float w, float h, const char* label, CRGBA bg, std::function<void()> onClick)
@@ -219,10 +208,11 @@ static void DrawMain()
     mv->DrawString("~w~CAREER COMMAND", CVector2D(g_PX + 12, g_PY + 70), COL_WHITE, ALIGN_LEFT);
 
     // Short help line
-    mv->DrawString("~s~Drag header to move  |  Corner + to resize",
+    mv->DrawString("~s~Drag header to move",
                    CVector2D(g_PX + 12, g_PY + 90), COL_MUTED, ALIGN_LEFT);
 
     float y = g_PY + 112;
+    const float navY = g_PY + g_PH - 50.0f;
 
     if (g_MainPage == 0)
     {
@@ -262,8 +252,8 @@ static void DrawMain()
                      !basic, RankAccess::RequiredRankName(SSFeature::BasicAssignments),
                      []() { Menu::OpenAssignment(); });
 
-        DrawButton(g_PX + 12, y + 4, 100, 34, "~w~EXIT", CRGBA(50, 55, 75, 255), []() { Menu::Close(); });
-        DrawButton(g_PX + g_PW - 130, y + 4, 110, 34, "~w~NEXT >", COL_BTN_BLUE, []() { g_MainPage = 1; });
+        DrawButton(g_PX + 12, navY, 100, 34, "~w~EXIT", CRGBA(50, 55, 75, 255), []() { Menu::Close(); });
+        DrawButton(g_PX + g_PW - 122, navY, 110, 34, "~w~NEXT >", COL_BTN_BLUE, []() { g_MainPage = 1; });
     }
     else if (g_MainPage == 1)
     {
@@ -282,8 +272,8 @@ static void DrawMain()
                      !vip, RankAccess::RequiredRankName(SSFeature::VipEscort),
                      []() { Menu::ShowNotification("VIP Protection — coming soon"); });
 
-        DrawButton(g_PX + 12, y + 4, 110, 34, "~w~< PREV", COL_BTN_BLUE, []() { g_MainPage = 0; });
-        DrawButton(g_PX + g_PW - 130, y + 4, 110, 34, "~w~NEXT >", COL_BTN_BLUE, []() { g_MainPage = 2; });
+        DrawButton(g_PX + 12, navY, 110, 34, "~w~< PREV", COL_BTN_BLUE, []() { g_MainPage = 0; });
+        DrawButton(g_PX + g_PW - 122, navY, 110, 34, "~w~NEXT >", COL_BTN_BLUE, []() { g_MainPage = 2; });
     }
     else
     {
@@ -302,8 +292,8 @@ static void DrawMain()
                      !radio, RankAccess::RequiredRankName(SSFeature::RadioDispatch),
                      []() { Menu::OpenRadio(); });
 
-        DrawButton(g_PX + 12, y + 4, 110, 34, "~w~< PREV", COL_BTN_BLUE, []() { g_MainPage = 1; });
-        DrawButton(g_PX + g_PW - 120, y + 4, 100, 34, "~w~EXIT", CRGBA(50, 55, 75, 255), []() { Menu::Close(); });
+        DrawButton(g_PX + 12, navY, 110, 34, "~w~< PREV", COL_BTN_BLUE, []() { g_MainPage = 1; });
+        DrawButton(g_PX + g_PW - 112, navY, 100, 34, "~w~EXIT", CRGBA(50, 55, 75, 255), []() { Menu::Close(); });
     }
 }
 
@@ -541,8 +531,8 @@ void CustomUI::Init()
     g_MissionOk = false;
     g_MainPage = 0;
     g_PanelDragging = false;
-    g_PanelResizing = false;
-    Log::Info("CustomUI::Init — drag/resize panel + rank ladder");
+    g_Pressing = false;
+    Log::Info("CustomUI::Init — fixed-size draggable panel + rank ladder");
 }
 
 static void* LoadTexSafe(IMenuVSL* mv, const std::string& path, const char* name)
@@ -578,6 +568,13 @@ void CustomUI::Update(int dt)
 {
     if (!Menu::m_Visible) return;
     if (!MV()) return;
+    if (IsGamePaused())
+    {
+        // Discard an in-progress gesture while GTA's pause/map screen is active.
+        g_Pressing = false;
+        g_PanelDragging = false;
+        return;
+    }
 
     if (!g_ExtraTried)
     {
@@ -590,62 +587,37 @@ void CustomUI::Update(int dt)
     float ty = Input::GetTouchY();
     bool down = Input::IsTouchDown();
 
-    // Header drag zone
+    // The header is the only draggable area. The panel has no resize controls.
     bool inHeader = PointIn(tx, ty, g_PX, g_PY, g_PW, 62.0f);
-    // Bottom-right resize grip
-    bool inGrip = PointIn(tx, ty, g_PX + g_PW - 28.0f, g_PY + g_PH - 28.0f, 28.0f, 28.0f);
 
     if (down && !g_Pressing)
     {
         g_Pressing = true;
         g_PressX = tx;
         g_PressY = ty;
-        g_TouchConsumed = false;
 
-        if (inGrip)
-        {
-            g_PanelResizing = true;
-            g_ResizeStartW = g_PW;
-            g_ResizeStartH = g_PH;
-            g_ResizeStartTX = tx;
-            g_ResizeStartTY = ty;
-            g_TouchConsumed = true;
-        }
-        else if (inHeader)
+        if (inHeader)
         {
             g_PanelDragging = true;
             g_PanelDragOffX = tx - g_PX;
             g_PanelDragOffY = ty - g_PY;
-            g_TouchConsumed = true;
         }
     }
 
-    if (down && g_Pressing)
+    if (down && g_Pressing && g_PanelDragging)
     {
-        if (g_PanelResizing)
-        {
-            g_PW = g_ResizeStartW + (tx - g_ResizeStartTX);
-            g_PH = g_ResizeStartH + (ty - g_ResizeStartTY);
-            ClampPanel();
-            g_TouchConsumed = true;
-        }
-        else if (g_PanelDragging)
-        {
-            g_PX = tx - g_PanelDragOffX;
-            g_PY = ty - g_PanelDragOffY;
-            ClampPanel();
-            g_TouchConsumed = true;
-        }
+        g_PX = tx - g_PanelDragOffX;
+        g_PY = ty - g_PanelDragOffY;
+        ClampPanelPosition();
     }
 
     if (!down && g_Pressing)
     {
-        bool wasDragOrResize = g_PanelDragging || g_PanelResizing;
+        bool wasDragging = g_PanelDragging;
         g_PanelDragging = false;
-        g_PanelResizing = false;
         g_Pressing = false;
 
-        if (!wasDragOrResize)
+        if (!wasDragging)
         {
             float dx = tx - g_PressX;
             float dy = ty - g_PressY;
@@ -667,6 +639,7 @@ void CustomUI::Update(int dt)
 void CustomUI::Draw()
 {
     if (!Menu::m_Visible) return;
+    if (IsGamePaused()) return;
     auto* mv = MV();
     if (!mv) return;
 
