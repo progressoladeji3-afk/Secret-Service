@@ -2,6 +2,18 @@
 
 Complete government-protection career simulation mod for **GTA San Andreas Android** (v2.00).
 
+## Verified baseline build
+
+The confirmed reference build for this project is **GitHub Actions build #92**, created on **December 25, 2026 at 21:08:40 (+01:00)**.
+
+- Commit: [`f1dbb50f77b8f4fca6315585d27436093c5ae8a0`](https://github.com/progressoladeji3-afk/Secret-Service/commit/f1dbb50f77b8f4fca6315585d27436093c5ae8a0)
+- Workflow run: [Build #92](https://github.com/progressoladeji3-afk/Secret-Service/actions/runs/51841247768)
+- Artifact: `SecretService-mod`
+- Binary: `libSecretService.so`
+- Verification: the downloaded build artifact's `.so` is an exact byte-for-byte match for the user's supplied binary (593,548 bytes; SHA-256: `65f534c790c4b1ccaee23588e15ccb0c7b6507e3945346bca175e8b7ad0e1ec4`).
+
+**Project baseline:** Build #92 / commit `f1dbb50`. Preserve this build and all earlier builds as the known-good history. Later builds are not the verified reference baseline.
+
 ## Current status (v0.1.5)
 
 - Stable load (CLEO deferred until player is defined — Danilo ModPolicia pattern)
