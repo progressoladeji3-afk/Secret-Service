@@ -8,6 +8,8 @@ extern ISAUtils* sautils;
 static DEFOPCODE(0256, PLAYER_DEFINED, i);
 static DEFOPCODE(01F5, GET_PLAYER_ACTOR, iv);
 static DEFOPCODE(00A0, GET_CHAR_COORDINATES, ivvv);
+static DEFOPCODE(0441, GET_CAR_MODEL, iv);
+static DEFOPCODE(00AA, GET_CAR_COORDINATES, ivvv);
 static DEFOPCODE(03E5, SHOW_TEXT_BOX, s);
 static DEFOPCODE(03BC, CREATE_SPHERE, ffffv);
 static DEFOPCODE(03BD, DESTROY_SPHERE, i);
@@ -62,6 +64,25 @@ CVector CleoFunctions::GET_PLAYER_POSITION()
     if (actor > 0)
         GET_CHAR_COORDINATES(actor, &pos.x, &pos.y, &pos.z);
     return pos;
+}
+
+int CleoFunctions::GET_CAR_MODEL(int vehicleHandle)
+{
+    if (!sautils || vehicleHandle <= 0) return 0;
+    int model = 0;
+    sautils->ScriptCommand(&scm_GET_CAR_MODEL, vehicleHandle, &model);
+    return model;
+}
+
+void CleoFunctions::GET_CAR_COORDINATES(int vehicleHandle, float* x, float* y, float* z)
+{
+    if (!sautils || vehicleHandle <= 0) {
+        if (x) *x = 0.0f;
+        if (y) *y = 0.0f;
+        if (z) *z = 0.0f;
+        return;
+    }
+    sautils->ScriptCommand(&scm_GET_CAR_COORDINATES, vehicleHandle, x, y, z);
 }
 
 float CleoFunctions::DISTANCE_BETWEEN_POINTS(float x1, float y1, float z1, float x2, float y2, float z2)
