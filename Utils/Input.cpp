@@ -4,6 +4,8 @@
 struct CVector2D { float x, y; };
 extern CVector2D *m_vecCachedPos;
 extern bool *CTouchInterface_m_bTouchDown;
+extern int (*ScreenGetWidth)();
+extern int (*ScreenGetHeight)();
 
 bool Input::m_TouchDown = false;
 bool Input::m_PrevTouchDown = false;
@@ -18,8 +20,10 @@ void Input::Update(int dt)
     // Position from game touch cache
     if (m_vecCachedPos)
     {
-        m_TouchX = m_vecCachedPos->x;
-        m_TouchY = m_vecCachedPos->y;
+        int sw = ScreenGetWidth ? ScreenGetWidth() : 0;
+        int sh = ScreenGetHeight ? ScreenGetHeight() : 0;
+        m_TouchX = sw > 0 ? m_vecCachedPos->x * (1080.0f / sw) : m_vecCachedPos->x;
+        m_TouchY = sh > 0 ? m_vecCachedPos->y * (580.0f / sh) : m_vecCachedPos->y;
     }
 
     // Pressed state from game (Danilo style)
