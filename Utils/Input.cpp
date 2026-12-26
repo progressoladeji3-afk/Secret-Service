@@ -15,19 +15,20 @@ void Input::Update(int dt)
 {
     m_TouchReleased = false;
 
-    // Position from game touch cache
-    if (m_vecCachedPos)
-    {
-        m_TouchX = m_vecCachedPos->x;
-        m_TouchY = m_vecCachedPos->y;
-    }
-
     // Pressed state from game (Danilo style)
     bool down = false;
     if (CTouchInterface_m_bTouchDown)
         down = *CTouchInterface_m_bTouchDown;
     else
         down = m_TouchDown; // fallback if only CLEO SS_SEND_TOUCH is used
+
+    // Only read the position while the finger is down, so that on release
+    // we keep the last real position even if the game clears its cache.
+    if (down && m_vecCachedPos)
+    {
+        m_TouchX = m_vecCachedPos->x;
+        m_TouchY = m_vecCachedPos->y;
+    }
 
     if (m_PrevTouchDown && !down)
         m_TouchReleased = true;

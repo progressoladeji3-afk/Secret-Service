@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <cstdio>
 
 struct RwTexture;
 
@@ -61,7 +62,15 @@ static bool g_PanelResizing = false;
 static float g_PanelDragOffX = 0, g_PanelDragOffY = 0;
 static float g_ResizeStartW = 0, g_ResizeStartH = 0;
 static float g_ResizeStartTX = 0, g_ResizeStartTY = 0;
-static bool g_TouchConsumed = false;
+static int g_DownMs = 0;
+static bool g_Classified = false;
+// The game can report the previous touch position for the first frame of a
+// new touch, so wait this long before deciding what the finger landed on.
+static const int TOUCH_SETTLE_MS = 40;
+
+// TEMPORARY: on-screen touch readout. Set to false once touch is confirmed.
+static const bool SS_TOUCH_DEBUG = true;
+static const char* g_LastTap = "-";
 
 static CSprite2d g_AgentSprite;
 static CSprite2d g_MissionSprite;
@@ -437,31 +446,36 @@ void CustomUI::Update(int dt) {
 
     if (down && !g_Pressing) {
         g_Pressing = true;
-        g_PressX = fx; g_PressY = fy;
-        g_TouchConsumed = false;
-        if (inGrip) {
-            g_PanelResizing = true;
-            g_ResizeStartW = g_PW; g_ResizeStartH = g_PH;
-            g_ResizeStartTX = fx; g_ResizeStartTY = fy;
-            g_TouchConsumed = true;
-        } else if (inHeader) {
-            g_PanelDragging = true;
-            g_PanelDragOffX = fx - g_PX;
-            g_PanelDragOffY = fy - g_PY;
-            g_TouchConsumed = true;
+        g_Classified = false;
+        g_DownMs = 0;
+        g_PanelDragging = false;
+        g_PanelResizing = false;
+    }
+    if (down && !g_Classified) {
+        g_DownMs += dt;
+        if (g_DownMs >= TOUCH_SETTLE_MS) {
+            g_Classified = true;
+            g_PressX = fx; g_PressY = fy;
+            if (inGrip) {
+                g_PanelResizing = true;
+                g_ResizeStartW = g_PW; g_ResizeStartH = g_PH;
+                g_ResizeStartTX = fx; g_ResizeStartTY = fy;
+            } else if (inHeader) {
+                g_PanelDragging = true;
+                g_PanelDragOffX = fx - g_PX;
+                g_PanelDragOffY = fy - g_PY;
+            }
         }
     }
-    if (down && g_Pressing) {
+    if (down) {
         if (g_PanelResizing) {
             g_PW = g_ResizeStartW + (fx - g_ResizeStartTX);
             g_PH = g_ResizeStartH + (fy - g_ResizeStartTY);
             ClampPanel();
-            g_TouchConsumed = true;
         } else if (g_PanelDragging) {
             g_PX = fx - g_PanelDragOffX;
             g_PY = fy - g_PanelDragOffY;
             ClampPanel();
-            g_TouchConsumed = true;
         }
     }
     if (!down && g_Pressing) {
@@ -471,18 +485,39 @@ void CustomUI::Update(int dt) {
         g_PanelDragging = false;
         g_PanelResizing = false;
         g_Pressing = false;
-        if (!wasDragOrResize) {
-            float dx = fx - g_PressX, dy = fy - g_PressY;
-            if (dx * dx + dy * dy < 80.0f * 80.0f) {
-                for (auto it = g_Hits.rbegin(); it != g_Hits.rend(); ++it) {
-                    if (TouchInFixedRect(rawX, rawY, it->x, it->y, it->w, it->h, 14.0f)) {
-                        if (it->onClick) it->onClick();
-                        break;
-                    }
+
+        // A very quick tap is never classified, and always counts as a tap.
+        float dx = fx - g_PressX, dy = fy - g_PressY;
+        bool swiped = g_Classified && (dx * dx + dy * dy >= 80.0f * 80.0f);
+        if (wasDragOrResize) {
+            g_LastTap = "DRAG";
+        } else if (swiped) {
+            g_LastTap = "SWIPE";
+        } else {
+            g_LastTap = "MISS";
+            for (auto it = g_Hits.rbegin(); it != g_Hits.rend(); ++it) {
+                if (TouchInFixedRect(rawX, rawY, it->x, it->y, it->w, it->h, 14.0f)) {
+                    g_LastTap = "HIT";
+                    Log::Info("CustomUI: button tapped");
+                    if (it->onClick) it->onClick();
+                    break;
                 }
             }
         }
     }
+}
+
+static void DrawTouchDebug() {
+    auto* mv = MV(); if (!mv) return;
+    float x, y; GetTouchRaw(x, y);
+    int sw, sh; GetScreenSize(sw, sh);
+    char buf[128];
+    snprintf(buf, sizeof(buf), "TOUCH %d  X %d Y %d  SCREEN %dx%d  %s",
+             Input::IsTouchDown() ? 1 : 0, (int)x, (int)y, sw, sh, g_LastTap);
+    mv->DrawRect(CVector2D(6.0f, 6.0f), CVector2D(620.0f, 30.0f), CRGBA(0, 0, 0, 200));
+    mv->DrawString(buf, CVector2D(12.0f, 10.0f), COL_WHITE, ALIGN_LEFT);
+    float fx = x, fy = y; ScreenToFixed(fx, fy);
+    mv->DrawRect(CVector2D(fx - 6.0f, fy - 6.0f), CVector2D(12.0f, 12.0f), COL_RED);
 }
 
 void CustomUI::Draw() {
@@ -501,4 +536,5 @@ void CustomUI::Draw() {
     case MenuState::AgentCommands: DrawAgentCmds(); break;
     default: break;
     }
+    if (SS_TOUCH_DEBUG) DrawTouchDebug();
 }
