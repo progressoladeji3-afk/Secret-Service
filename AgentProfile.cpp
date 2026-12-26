@@ -4,6 +4,7 @@
 
 #include <fstream>
 #include <sstream>
+#include <algorithm>
 
 bool AgentProfile::m_HasProfile = false;
 AgentRank AgentProfile::m_Rank = AgentRank::JuniorAgent;
@@ -28,6 +29,14 @@ void AgentProfile::Load()
 {
     std::string path = SSConfig::GetConfigFolder() + "/agent_profile.ini";
 
+    m_HasProfile = false;
+    m_Rank = AgentRank::JuniorAgent;
+    m_Reputation = 0;
+    m_SuccessfulProtections = 0;
+    m_FailedProtections = 0;
+    m_TotalAssignments = 0;
+    m_AgentName = "Agent";
+
     std::ifstream file(path);
     if (!file.is_open())
     {
@@ -37,37 +46,39 @@ void AgentProfile::Load()
     }
 
     std::string line;
-    while (std::getline(file, line))
-    {
-        if (line.find("HasProfile=") == 0)
-            m_HasProfile = (line.substr(10) == "1");
-        else if (line.find("Rank=") == 0)
-            m_Rank = static_cast<AgentRank>(std::stoi(line.substr(5)));
-        else if (line.find("Reputation=") == 0)
-            m_Reputation = std::stoi(line.substr(11));
-        else if (line.find("Successful=") == 0)
-            m_SuccessfulProtections = std::stoi(line.substr(11));
-        else if (line.find("Failed=") == 0)
-            m_FailedProtections = std::stoi(line.substr(7));
-        else if (line.find("TotalAssignments=") == 0)
-            m_TotalAssignments = std::stoi(line.substr(17));
-        else if (line.find("Name=") == 0)
-            m_AgentName = line.substr(5);
+    try {
+        while (std::getline(file, line)) {
+            if (line.find("HasProfile=") == 0)
+                m_HasProfile = (line.substr(10) == "1");
+            else if (line.find("Rank=") == 0)
+                m_Rank = static_cast<AgentRank>(std::max(0, std::min(7, std::stoi(line.substr(5)))));
+            else if (line.find("Reputation=") == 0)
+                m_Reputation = std::max(0, std::stoi(line.substr(11)));
+            else if (line.find("Successful=") == 0)
+                m_SuccessfulProtections = std::max(0, std::stoi(line.substr(11)));
+            else if (line.find("Failed=") == 0)
+                m_FailedProtections = std::max(0, std::stoi(line.substr(7)));
+            else if (line.find("TotalAssignments=") == 0)
+                m_TotalAssignments = std::max(0, std::stoi(line.substr(17)));
+            else if (line.find("Name=") == 0)
+                m_AgentName = line.substr(5);
+        }
+    } catch (...) {
+        m_HasProfile = false;
+        Log::Error("Agent profile file is invalid; recruitment will remain available.");
     }
-
     file.close();
     Log::Info("Agent profile loaded. Rank: " + GetRankName());
 }
 
-void AgentProfile::Save()
+bool AgentProfile::Save()
 {
     std::string path = SSConfig::GetConfigFolder() + "/agent_profile.ini";
 
-    std::ofstream file(path);
-    if (!file.is_open())
-    {
-        Log::Error("Failed to save agent profile!");
-        return;
+    std::ofstream file(path.c_str(), std::ios::out | std::ios::trunc);
+    if (!file.is_open()) {
+        Log::Error("Failed to save agent profile: " + path);
+        return false;
     }
 
     file << "HasProfile=" << (m_HasProfile ? "1" : "0") << "\n";
@@ -78,11 +89,18 @@ void AgentProfile::Save()
     file << "TotalAssignments=" << m_TotalAssignments << "\n";
     file << "Name=" << m_AgentName << "\n";
 
+    file.flush();
+    bool ok = file.good();
     file.close();
-    Log::Info("Agent profile saved.");
+    if (!ok) {
+        Log::Error("Agent profile write failed: " + path);
+        return false;
+    }
+    Log::Info("Agent profile saved: " + path);
+    return true;
 }
 
-void AgentProfile::CreateNewProfile()
+bool AgentProfile::CreateNewProfile()
 {
     m_HasProfile = true;
     m_Rank = AgentRank::JuniorAgent;
@@ -92,8 +110,9 @@ void AgentProfile::CreateNewProfile()
     m_TotalAssignments = 0;
     m_AgentName = "Agent";
 
-    Save();
+    bool saved = Save();
     Log::Info("New agent profile created (Junior Agent)");
+    return saved;
 }
 
 bool AgentProfile::HasProfile()
