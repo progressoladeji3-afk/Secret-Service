@@ -40,8 +40,8 @@ static bool g_MovedBeyondTap = false;
 static const float TAP_SLOP = 16.0f;
 
 static const float LOGO_MIN = 2.0f;
-static const float LOGO_MAX_X = 2400.0f;
-static const float LOGO_MAX_Y = 1400.0f;
+static const float LOGO_MAX_X = 992.0f;
+static const float LOGO_MAX_Y = 492.0f;
 
 // Only show floating logo after the player has visited HQ (or closed a menu once)
 static bool g_FloatingUnlocked = false;
