@@ -7,7 +7,6 @@ LOCAL_SRC_FILES  := main.cpp \
                     AgentProfile.cpp \
                     SecretServiceHQ.cpp \
                     Menu/Menu.cpp \
-                    Menu/CustomUI.cpp \
                     Menu/Draw.cpp \
                     Utils/Log.cpp \
                     Utils/Input.cpp \

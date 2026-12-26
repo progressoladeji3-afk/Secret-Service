@@ -15,6 +15,10 @@ enum eItemType {
     ITEM_CHECKBOX
 };
 
+struct ColorIndicator {
+    CRGBA* color;
+};
+
 struct Option {
     int value = 0;
     std::string name = "";
@@ -55,6 +59,7 @@ public:
     int m_OptionsSelectedIndex = 0;
     bool m_HoldToChange = false;
 
+    std::vector<ColorIndicator> m_ColorIndicators;
     std::vector<Option> m_Options;
 
     virtual void AddColorIndicator(CRGBA* color) = 0;
