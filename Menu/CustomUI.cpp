@@ -1,4 +1,5 @@
 #include "CustomUI.h"
+#include "../Utils/EmbeddedImages.h"
 #include "Menu.h"
 #include "../Mod.h"
 #include "../AgentProfile.h"
@@ -16,6 +17,7 @@
 #include <vector>
 #include <functional>
 #include <sys/stat.h>
+#include <cstdio>
 #include <algorithm>
 
 struct RwTexture;
@@ -34,7 +36,7 @@ static float g_PY = 40.0f;
 static float g_PW = 500.0f;
 static float g_PH = 460.0f;
 
-static const CRGBA COL_NAVY(8, 22, 60, 250);
+static const CRGBA COL_NAVY(8, 22, 60, 255);
 static const CRGBA COL_NAVY_ROW(14, 34, 82, 240);
 static const CRGBA COL_NAVY_ROW2(10, 28, 70, 240);
 static const CRGBA COL_GOLD(255, 200, 40, 255);
@@ -57,7 +59,7 @@ struct HitBtn
 static std::vector<HitBtn> g_Hits;
 static bool g_Pressing = false;
 static float g_PressX = 0, g_PressY = 0;
-static int g_ExtraTexDelay = 2500;
+static int g_ExtraTexDelay = 1500;
 static bool g_ExtraTried = false;
 static int g_MainPage = 0;
 
@@ -66,6 +68,8 @@ static bool g_PanelDragging = false;
 static float g_PanelDragOffX = 0, g_PanelDragOffY = 0;
 
 static CSprite2d g_AgentSprite;
+static CSprite2d g_RecruitSprite;
+static bool g_RecruitOk = false;
 static CSprite2d g_MissionSprite;
 static bool g_AgentOk = false;
 static bool g_MissionOk = false;
@@ -319,6 +323,12 @@ static void DrawMain()
     auto* mv = MV();
     if (!mv) return;
 
+    // Author credit, smaller, beside the tagline
+    const CVector2D font = mv->GetFontScale();
+    mv->SetFontScale(font.x * 0.65f, font.y * 0.65f);
+    mv->DrawString("~w~by Z.Y.L", CVector2D(g_PX + g_PW - 50, g_PY + 43), COL_WHITE, ALIGN_CENTER);
+    mv->ResetFontScale();
+
     // CAREER COMMAND banner
     mv->DrawRect(CVector2D(g_PX + 12, g_PY + 70), CVector2D(g_PW - 24, 30.0f), CRGBA(20, 45, 105, 255));
     mv->DrawRect(CVector2D(g_PX + 12, g_PY + 70), CVector2D(g_PW - 24, 3.0f), COL_GOLD);
@@ -435,26 +445,24 @@ static void DrawRecruitment()
     auto* mv = MV();
     if (!mv) return;
 
-    float picX = g_PX + 16, picY = g_PY + 78, picW = 136, picH = 178;
-    mv->DrawRect(CVector2D(picX - 3, picY - 3), CVector2D(picW + 6, picH + 6), COL_GOLD);
-    mv->DrawRect(CVector2D(picX, picY), CVector2D(picW, picH), CRGBA(20, 30, 55, 255));
-    if (g_AgentOk && g_AgentSprite.m_pTexture)
-        mv->DrawSprite(&g_AgentSprite, CVector2D(picX, picY), CVector2D(picW, picH));
+    const float picX = g_PX + 6, picY = g_PY + 68, picW = 270, picH = 322;
+    if (g_RecruitOk && g_RecruitSprite.m_pTexture)
+        mv->DrawSprite(&g_RecruitSprite, CVector2D(picX, picY), CVector2D(picW, picH));
     else
-        DrawIcon(Icon::Person, picX + picW * 0.5f, picY + picH * 0.5f, COL_GOLD_DIM, CRGBA(20, 30, 55, 255));
+        DrawIcon(Icon::Person, picX + 100, picY + picH * 0.5f, COL_GOLD_DIM, COL_NAVY);
 
-    float tx = picX + picW + 16;
+    const float tx = g_PX + 226;
     DrawTextLine(tx, g_PY + 76, "~y~JOIN THE SERVICE", COL_GOLD);
-    DrawTextLine(tx, g_PY + 102, "~w~Serve your country.", COL_WHITE);
-    DrawTextLine(tx, g_PY + 124, "~w~Protect leaders.", COL_WHITE);
-    mv->DrawRect(CVector2D(tx, g_PY + 152), CVector2D(g_PX + g_PW - 16 - tx, 2.0f), COL_GOLD_DIM);
-    DrawTextLine(tx, g_PY + 160, "~y~Requirements:", COL_GOLD);
-    DrawTextLine(tx, g_PY + 184, "~w~- Good conduct", COL_WHITE);
-    DrawTextLine(tx, g_PY + 206, "~w~- Security clearance", COL_WHITE);
-    DrawTextLine(tx, g_PY + 236, "~y~Start: ~w~Junior Agent", COL_GOLD);
-
-    mv->DrawString("Integrity. Vigilance. Excellence.",
-                   CVector2D(g_PX + g_PW * 0.5f, g_PY + 300), COL_MUTED, ALIGN_CENTER);
+    DrawTextLine(tx, g_PY + 108, "~w~Serve your country.", COL_WHITE);
+    DrawTextLine(tx, g_PY + 130, "~w~Protect leaders.", COL_WHITE);
+    mv->DrawRect(CVector2D(tx, g_PY + 160), CVector2D(g_PX + g_PW - 16 - tx, 2.0f), COL_GOLD_DIM);
+    DrawTextLine(tx, g_PY + 170, "~y~Requirements:", COL_GOLD);
+    DrawTextLine(tx, g_PY + 196, "~w~- Good conduct", COL_WHITE);
+    DrawTextLine(tx, g_PY + 218, "~w~- Security clearance", COL_WHITE);
+    DrawTextLine(tx, g_PY + 250, "~y~Start rank:", COL_GOLD);
+    DrawTextLine(tx, g_PY + 272, "~w~Junior Agent", COL_WHITE);
+    DrawTextLine(tx, g_PY + 316, "Integrity. Vigilance.", COL_MUTED);
+    DrawTextLine(tx, g_PY + 338, "Excellence.", COL_MUTED);
 
     float by = g_PY + g_PH - 60;
     if (Mod::m_IsAgent)
@@ -493,7 +501,7 @@ static void DrawProfile()
     auto* mv = MV();
     if (!mv) return;
 
-    float picX = g_PX + 16, picY = g_PY + 76, picW = 96, picH = 112;
+    float picX = g_PX + 16, picY = g_PY + 76, picW = 92, picH = 115;
     mv->DrawRect(CVector2D(picX - 3, picY - 3), CVector2D(picW + 6, picH + 6), COL_GOLD);
     mv->DrawRect(CVector2D(picX, picY), CVector2D(picW, picH), CRGBA(20, 30, 55, 255));
     if (g_AgentOk && g_AgentSprite.m_pTexture)
@@ -550,15 +558,13 @@ static void DrawAssignment()
     auto* mv = MV();
     if (!mv) return;
 
-    float picX = g_PX + 16, picY = g_PY + 76, picW = g_PW - 32, picH = 130;
-    mv->DrawRect(CVector2D(picX - 3, picY - 3), CVector2D(picW + 6, picH + 6), COL_GOLD);
-    mv->DrawRect(CVector2D(picX, picY), CVector2D(picW, picH), CRGBA(20, 30, 55, 255));
+    const float picX = g_PX + 16, picY = g_PY + 68, picW = g_PW - 32, picH = 156;
     if (g_MissionOk && g_MissionSprite.m_pTexture)
         mv->DrawSprite(&g_MissionSprite, CVector2D(picX, picY), CVector2D(picW, picH));
     else
-        DrawIcon(Icon::Car, picX + picW * 0.5f, picY + picH * 0.5f, COL_GOLD_DIM, CRGBA(20, 30, 55, 255));
+        DrawIcon(Icon::Car, picX + picW * 0.5f, picY + picH * 0.5f, COL_GOLD_DIM, COL_NAVY);
 
-    float ty = picY + picH + 16;
+    float ty = picY + picH + 6;
 
     if (!RankAccess::Can(SSFeature::BasicAssignments))
     {
@@ -667,9 +673,10 @@ static void DrawAgentCmds()
 void CustomUI::Init()
 {
     g_ExtraTried = false;
-    g_ExtraTexDelay = 2500;
+    g_ExtraTexDelay = 1500;
     g_AgentOk = false;
     g_MissionOk = false;
+    g_RecruitOk = false;
     g_MainPage = 0;
     g_PanelDragging = false;
     g_Pressing = false;
@@ -693,16 +700,33 @@ void CustomUI::TryLoadExtraTextures()
     g_ExtraTried = true;
 
     std::string base = SSConfig::GetConfigFolder() + "/assets/";
-    if (void* t = LoadTexSafe(mv, base + "agent.png", "ss_agent"))
-    {
-        g_AgentSprite.m_pTexture = reinterpret_cast<RwTexture*>(t);
-        g_AgentOk = true;
-    }
-    if (void* t = LoadTexSafe(mv, base + "mission.png", "ss_mission"))
-    {
-        g_MissionSprite.m_pTexture = reinterpret_cast<RwTexture*>(t);
-        g_MissionOk = true;
-    }
+    mkdir(base.c_str(), 0777);
+
+    // The pictures are built into the mod and unpacked here, so nothing has to be copied by hand.
+    auto load = [&](const char* file, const unsigned char* data, size_t size,
+                    const char* name, CSprite2d& sprite, bool& ok) {
+        const std::string path = base + file;
+        struct stat st;
+        if (stat(path.c_str(), &st) != 0 || (size_t)st.st_size != size)
+        {
+            if (FILE* f = fopen(path.c_str(), "wb"))
+            {
+                fwrite(data, 1, size, f);
+                fclose(f);
+            }
+        }
+        if (void* t = LoadTexSafe(mv, path, name))
+        {
+            sprite.m_pTexture = reinterpret_cast<RwTexture*>(t);
+            ok = true;
+        }
+        else
+            Log::Error("Picture not loaded: " + path);
+    };
+
+    load("ss_agent.png", ss_agent_png, sizeof(ss_agent_png), "ss_agent", g_AgentSprite, g_AgentOk);
+    load("ss_recruit.png", ss_recruit_png, sizeof(ss_recruit_png), "ss_recruit", g_RecruitSprite, g_RecruitOk);
+    load("ss_mission.png", ss_mission_png, sizeof(ss_mission_png), "ss_mission", g_MissionSprite, g_MissionOk);
 }
 
 void CustomUI::Update(int dt)

@@ -298,9 +298,11 @@ void Branding::SetNearFBI(bool near)
 void Branding::DrawProximityTick()
 {
     if (!menuVSL || !Mod::m_HasCleoInitialized) return;
-    if (Menu::m_Visible) return;
-    if (IsGamePaused()) return;
-    if (!g_NearFBI && !SecretServiceHQ::m_PlayerNearHQ) return;
+    if (Menu::m_Visible || IsGamePaused() || (!g_NearFBI && !SecretServiceHQ::m_PlayerNearHQ))
+    {
+        g_TickPress = false; // forget a half-finished tap
+        return;
+    }
 
     // Only show the tick when the floating logo is not yet unlocked OR when near FBI car
     if (!g_NearFBI && g_FloatingUnlocked) return;
@@ -313,8 +315,12 @@ void Branding::DrawProximityTick()
     // Green checkmark button (Danilo style)
     menuVSL->DrawRect(CVector2D(x - 3, y - 3), CVector2D(TICK_SIZE + 6, TICK_SIZE + 6), CRGBA(0, 0, 0, 160));
     menuVSL->DrawRect(CVector2D(x, y), CVector2D(TICK_SIZE, TICK_SIZE), CRGBA(20, 140, 60, 230));
-    menuVSL->DrawString("~w~✓", CVector2D(x + TICK_SIZE * 0.5f, y + TICK_SIZE * 0.28f),
-                        CRGBA(255, 255, 255, 255), ALIGN_CENTER);
+    // Tick mark drawn from small squares (the game font has no tick symbol)
+    const CRGBA white(255, 255, 255, 255);
+    for (int i = 0; i <= 8; ++i)
+        menuVSL->DrawRect(CVector2D(x + 12 + i * 1.8f, y + 30 + i * 1.8f), CVector2D(8, 8), white);
+    for (int i = 0; i <= 16; ++i)
+        menuVSL->DrawRect(CVector2D(x + 27 + i * 1.6f, y + 44 - i * 1.8f), CVector2D(8, 8), white);
 
     // Touch handling for the tick
     float tx, ty;

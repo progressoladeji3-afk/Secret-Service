@@ -6,6 +6,8 @@
 extern ISAUtils* sautils;
 
 static DEFOPCODE(0256, PLAYER_DEFINED, i);
+static DEFOPCODE(0441, GET_CAR_MODEL, iv);
+static DEFOPCODE(00AA, GET_CAR_COORDINATES, ivvv);
 static DEFOPCODE(01F5, GET_PLAYER_ACTOR, iv);
 static DEFOPCODE(00A0, GET_CHAR_COORDINATES, ivvv);
 static DEFOPCODE(03E5, SHOW_TEXT_BOX, s);
@@ -184,4 +186,22 @@ void CleoFunctions::DESTROY_PICKUP(int pickupHandle)
 {
     if (!sautils || pickupHandle == 0) return;
     sautils->ScriptCommand(&scm_DESTROY_PICKUP, pickupHandle);
+}
+
+int CleoFunctions::GET_CAR_MODEL(int carHandle)
+{
+    if (!sautils) return 0;
+    int model = 0;
+    sautils->ScriptCommand(&scm_GET_CAR_MODEL, carHandle, &model);
+    return model;
+}
+
+CVector CleoFunctions::GET_CAR_POSITION(int carHandle)
+{
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    if (sautils)
+        sautils->ScriptCommand(&scm_GET_CAR_COORDINATES, carHandle, &x, &y, &z);
+    CVector pos;
+    pos.x = x; pos.y = y; pos.z = z;
+    return pos;
 }
