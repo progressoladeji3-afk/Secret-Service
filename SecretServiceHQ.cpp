@@ -22,6 +22,8 @@ static const float PICKUP_Z_OFFSET = -0.95f;
 static const float HQ_NEAR_DIST = 2.2f;
 
 static int s_NearTimer = 0;
+static bool s_AgentInMarker = false;
+static int s_AwayTimer = 0;
 static int s_MarkerRetryTimer = 0;
 static int s_MarkerAttempts = 0;
 static int s_PromptRepeatTimer = 0;
@@ -81,6 +83,24 @@ void SecretServiceHQ::Update(int dt)
 
     if (Mod::m_IsAgent)
     {
+        // Walking into the marker opens the main menu, once per visit.
+        if (m_PlayerNearHQ)
+        {
+            s_AwayTimer = 0;
+            if (!s_AgentInMarker)
+            {
+                s_AgentInMarker = true;
+                if (!Menu::m_Visible)
+                    Menu::OpenMain();
+            }
+        }
+        else if (s_AgentInMarker)
+        {
+            s_AwayTimer += dt;
+            if (s_AwayTimer > 1500)
+                s_AgentInMarker = false;
+        }
+
         if (!m_PlayerNearHQ)
         {
             m_RecruitmentOpen = false;

@@ -40,7 +40,7 @@ void AgentProfile::Load()
     while (std::getline(file, line))
     {
         if (line.find("HasProfile=") == 0)
-            m_HasProfile = (line.substr(10) == "1");
+            m_HasProfile = (line.substr(11) == "1");
         else if (line.find("Rank=") == 0)
             m_Rank = static_cast<AgentRank>(std::stoi(line.substr(5)));
         else if (line.find("Reputation=") == 0)
