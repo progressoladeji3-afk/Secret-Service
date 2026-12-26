@@ -19,8 +19,6 @@ public:
     static int  GET_PLAYER_ACTOR(int playerId);
     static void GET_CHAR_COORDINATES(int charHandle, float* x, float* y, float* z);
     static CVector GET_PLAYER_POSITION();
-    static int  GET_CAR_MODEL(int carHandle);
-    static CVector GET_CAR_POSITION(int carHandle);
     static float DISTANCE_BETWEEN_POINTS(float x1, float y1, float z1, float x2, float y2, float z2);
     static void SHOW_TEXT_BOX(const char* gxt);
     static void PRINT_HELP(const char* text);

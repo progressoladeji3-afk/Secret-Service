@@ -688,7 +688,7 @@ static void* LoadTexSafe(IMenuVSL* mv, const std::string& path, const char* name
     struct stat st;
     if (stat(path.c_str(), &st) != 0) return nullptr;
     if (st.st_size > 400 * 1024) return nullptr;
-    try { return mv->LoadRwTextureFromFile(path, name, false); }
+    try { return mv->LoadRwTextureFromFile(path, name, true); }
     catch (...) { return nullptr; }
 }
 

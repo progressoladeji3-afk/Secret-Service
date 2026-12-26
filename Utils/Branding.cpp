@@ -116,7 +116,7 @@ void Branding::TryLoadLogo()
     }
 
     void* tex = nullptr;
-    try { tex = menuVSL->LoadRwTextureFromFile(path, "ss_logo", false); }
+    try { tex = menuVSL->LoadRwTextureFromFile(path, "ss_logo", true); }
     catch (...) { tex = nullptr; }
 
     if (tex)
@@ -153,7 +153,6 @@ void Branding::Init()
         Branding::DrawHQWorldLogo();
         CustomUI::Draw();
         Branding::DrawFloatingLogo();
-        Branding::DrawProximityTick();
     });
 }
 
@@ -280,73 +279,4 @@ void Branding::DrawFloatingLogo()
 
     menuVSL->DrawString("~w~SECRET", CVector2D(g_LogoX + 137, g_LogoY + 14), CRGBA(255, 255, 255, 255), ALIGN_CENTER);
     menuVSL->DrawString("~w~SERVICE", CVector2D(g_LogoX + 137, g_LogoY + 40), CRGBA(255, 255, 255, 255), ALIGN_CENTER);
-}
-
-// Danilo-style proximity tick when near FBI Rancher or HQ (before floating unlocked)
-static bool g_NearFBI = false;
-static float g_TickX = 560.0f;
-static float g_TickY = 200.0f;
-static const float TICK_SIZE = 64.0f;
-static bool g_TickPress = false;
-static float g_TickPressX = 0, g_TickPressY = 0;
-
-void Branding::SetNearFBI(bool near)
-{
-    g_NearFBI = near;
-}
-
-void Branding::DrawProximityTick()
-{
-    if (!menuVSL || !Mod::m_HasCleoInitialized) return;
-    if (Menu::m_Visible || IsGamePaused() || (!g_NearFBI && !SecretServiceHQ::m_PlayerNearHQ))
-    {
-        g_TickPress = false; // forget a half-finished tap
-        return;
-    }
-
-    // Only show the tick when the floating logo is not yet unlocked OR when near FBI car
-    if (!g_NearFBI && g_FloatingUnlocked) return;
-
-    menuVSL->SetDrawWithFixedScale(true);
-
-    float x = g_TickX;
-    float y = g_TickY;
-
-    // Green checkmark button (Danilo style)
-    menuVSL->DrawRect(CVector2D(x - 3, y - 3), CVector2D(TICK_SIZE + 6, TICK_SIZE + 6), CRGBA(0, 0, 0, 160));
-    menuVSL->DrawRect(CVector2D(x, y), CVector2D(TICK_SIZE, TICK_SIZE), CRGBA(20, 140, 60, 230));
-    // Tick mark drawn from small squares (the game font has no tick symbol)
-    const CRGBA white(255, 255, 255, 255);
-    for (int i = 0; i <= 8; ++i)
-        menuVSL->DrawRect(CVector2D(x + 12 + i * 1.8f, y + 30 + i * 1.8f), CVector2D(8, 8), white);
-    for (int i = 0; i <= 16; ++i)
-        menuVSL->DrawRect(CVector2D(x + 27 + i * 1.6f, y + 44 - i * 1.8f), CVector2D(8, 8), white);
-
-    // Touch handling for the tick
-    float tx, ty;
-    Input::GetTouchMenu(tx, ty);
-    bool down = Input::IsTouchDown();
-
-    bool inTick = (tx >= x && tx <= x + TICK_SIZE && ty >= y && ty <= y + TICK_SIZE);
-
-    if (down && !g_TickPress && inTick)
-    {
-        g_TickPress = true;
-        g_TickPressX = tx;
-        g_TickPressY = ty;
-    }
-    if (!down && g_TickPress)
-    {
-        float dx = tx - g_TickPressX;
-        float dy = ty - g_TickPressY;
-        if (dx * dx + dy * dy < 25 * 25 && inTick)
-        {
-            g_FloatingUnlocked = true;
-            if (Mod::m_IsAgent)
-                Menu::OpenMain();
-            else
-                Menu::OpenRecruitment();
-        }
-        g_TickPress = false;
-    }
 }

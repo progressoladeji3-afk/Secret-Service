@@ -9,7 +9,6 @@
 #include "SecretServiceHQ.h"
 #include "Menu/Menu.h"
 #include "Menu/Draw.h"
-#include "menuvsl/IMenuVSL.h"
 
 unsigned int Mod::m_TimePassed = 0;
 bool Mod::m_Enabled = false;
@@ -51,49 +50,6 @@ void Mod::CleoInit()
 }
 
 // Simple scan placeholder — full vehicle-pool iteration can be added later
-// Police, emergency, federal and military vehicles
-static bool IsGovernmentVehicle(int model)
-{
-    switch (model)
-    {
-    case 407: case 544:                     // fire trucks
-    case 416:                               // ambulance
-    case 425: case 497: case 520:           // Hunter, police Maverick, Hydra
-    case 427: case 601:                     // Enforcer, SWAT tank
-    case 430:                               // police boat
-    case 432: case 433: case 470:           // Rhino, Barracks, Patriot
-    case 490: case 528:                     // FBI Rancher, FBI Truck
-    case 523:                               // police bike
-    case 596: case 597: case 598: case 599: // police cars and ranger
-        return true;
-    default:
-        return false;
-    }
-}
-
-// True when the player is beside (or in) one of those vehicles.
-static bool IsNearGovernmentVehicle()
-{
-    IMenuVSL* mv = reinterpret_cast<IMenuVSL*>(Branding::GetMenuVSL());
-    if (!mv || !CleoFunctions::PLAYER_DEFINED(0))
-        return false;
-
-    CVector player = CleoFunctions::GET_PLAYER_POSITION();
-    if (player.x == 0.0f && player.y == 0.0f)
-        return false;
-
-    for (const MVehicle& vehicle : mv->GetVehicles())
-    {
-        if (!IsGovernmentVehicle(CleoFunctions::GET_CAR_MODEL(vehicle.hVehicle)))
-            continue;
-        CVector car = CleoFunctions::GET_CAR_POSITION(vehicle.hVehicle);
-        if (CleoFunctions::DISTANCE_BETWEEN_POINTS(player.x, player.y, player.z,
-                                                   car.x, car.y, car.z) < 5.0f)
-            return true;
-    }
-    return false;
-}
-
 void Mod::Update(int dt)
 {
     if (dt > 60) dt = 60;
@@ -121,15 +77,6 @@ void Mod::Update(int dt)
         return;
 
     // Update proximity tick for FBI Rancher / HQ
-    // Show the tick button beside police and government vehicles
-    static int s_VehicleCheck = 0;
-    s_VehicleCheck += dt;
-    if (s_VehicleCheck >= 400)
-    {
-        s_VehicleCheck = 0;
-        Branding::SetNearFBI(IsNearGovernmentVehicle());
-    }
-
     bool openMenu = false;
 
     // Primary: tap the floating Secret Service logo (only after unlocked)
