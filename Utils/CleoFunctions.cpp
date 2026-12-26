@@ -15,6 +15,11 @@ static DEFOPCODE(0167, CREATE_MARKER_AT, fffiiv);
 static DEFOPCODE(0164, DISABLE_MARKER, i);
 static DEFOPCODE(0A51, IS_WIDGET_PRESSED, i);
 
+// CJ clothes
+static DEFOPCODE(087B, GIVE_PLAYER_CLOTHES_BY_NAME, issi);
+static DEFOPCODE(0784, GIVE_PLAYER_CLOTHES, iiii);
+static DEFOPCODE(070D, BUILD_PLAYER_MODEL, i);
+
 // Models / objects
 static DEFOPCODE(0247, REQUEST_MODEL, i);
 static DEFOPCODE(0248, HAS_MODEL_LOADED, i);
@@ -184,4 +189,26 @@ void CleoFunctions::DESTROY_PICKUP(int pickupHandle)
 {
     if (!sautils || pickupHandle == 0) return;
     sautils->ScriptCommand(&scm_DESTROY_PICKUP, pickupHandle);
+}
+
+// Black suit, black trousers, dress shoes and black shades
+void CleoFunctions::WEAR_AGENT_SUIT(int playerId)
+{
+    if (!sautils) return;
+    // Take off the necklace (13) and any hat or mask (16)
+    sautils->ScriptCommand(&scm_GIVE_PLAYER_CLOTHES, playerId, 0, 0, 13);
+    sautils->ScriptCommand(&scm_GIVE_PLAYER_CLOTHES, playerId, 0, 0, 16);
+
+    struct Item { const char* texture; const char* model; int part; };
+    static const Item items[] = {
+        { "suit1blk",      "suit1",     0 },
+        { "suit1trblk",    "suit1tr",   2 },
+        { "shoedressblk",  "shoe",      3 },
+        { "glasses03dark", "glasses03", 15 },
+    };
+    for (const Item& item : items)
+        sautils->ScriptCommand(&scm_GIVE_PLAYER_CLOTHES_BY_NAME, playerId,
+                               item.texture, item.model, item.part);
+
+    sautils->ScriptCommand(&scm_BUILD_PLAYER_MODEL, playerId);
 }

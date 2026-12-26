@@ -50,6 +50,13 @@ void Mod::CleoInit()
 }
 
 // Simple scan placeholder — full vehicle-pool iteration can be added later
+static bool s_SuitPending = false;
+
+void Mod::WearSuit()
+{
+    s_SuitPending = true;
+}
+
 void Mod::Update(int dt)
 {
     if (dt > 60) dt = 60;
@@ -68,6 +75,13 @@ void Mod::Update(int dt)
     Menu::Update(dt);
 
     if (!m_HasCleoInitialized) return;
+
+    if (s_SuitPending && CleoFunctions::PLAYER_DEFINED(0))
+    {
+        s_SuitPending = false;
+        CleoFunctions::WEAR_AGENT_SUIT(0);
+        Log::Info("Agent suit applied");
+    }
 
     // While recruitment window is open, don't open main menu
     if (SecretServiceHQ::IsWaitingForRecruitChoice())
@@ -117,6 +131,7 @@ void Mod::JoinAgency()
     AgentProfile::CreateNewProfile();
     m_IsAgent = true;
     Branding::UnlockFloatingLogo();
+    WearSuit();
 
     Log::Info("Player has joined the Secret Service as Junior Agent");
     Menu::ShowNotification("Welcome to the Secret Service, Agent.");

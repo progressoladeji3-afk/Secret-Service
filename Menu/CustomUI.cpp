@@ -629,8 +629,8 @@ static void DrawDept()
                      false, "", []() { Menu::ShowNotification("Briefings — soon"); }, 54.0f, 6.0f, Icon::Document);
         DrawMenuItem(y, true, "~w~Training Programs", "~y~Improve your skills",
                      false, "", []() { Menu::ShowNotification("Training — soon"); }, 54.0f, 6.0f, Icon::Target);
-        DrawMenuItem(y, false, "~w~Equipment Access", "~y~Authorized gear",
-                     false, "", []() { Menu::ShowNotification("Equipment — soon"); }, 54.0f, 6.0f, Icon::Gear);
+        DrawMenuItem(y, false, "~w~Equipment Access", "~y~Wear your agent suit",
+                     false, "", []() { Mod::WearSuit(); Menu::Close(); }, 54.0f, 6.0f, Icon::Gear);
         DrawMenuItem(y, true, "~w~Special Transport", "~y~Official transport",
                      false, "", []() { Menu::ShowNotification("Transport — soon"); }, 54.0f, 6.0f, Icon::Car);
         DrawMenuItem(y, false, "~w~Emergency Support", "~y~Immediate assistance",

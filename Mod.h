@@ -16,5 +16,6 @@ public:
 
     static void ToggleDuty(bool onDuty);
     static void JoinAgency();
+    static void WearSuit();          // dresses CJ on the next game update
     static void ShowCredits();
 };
