@@ -85,6 +85,9 @@ static void AddHit(float x, float y, float w, float h, std::function<void()> fn)
 static bool PointIn(float px, float py, float x, float y, float w, float h) {
     return px >= x && px <= x + w && py >= y && py <= y + h;
 }
+
+static const float GTA_W = 1080.0f;
+static const float GTA_H = 580.0f;
 static void ClampPanel() {
     if (g_PW < PANEL_MIN_W) g_PW = PANEL_MIN_W;
     if (g_PW > PANEL_MAX_W) g_PW = PANEL_MAX_W;
@@ -98,8 +101,6 @@ static void ClampPanel() {
     if (g_PY > GTA_H - 4.0f - g_PH) g_PY = GTA_H - 4.0f - g_PH;
 }
 
-static const float GTA_W = 1080.0f;
-static const float GTA_H = 580.0f;
 
 static void DrawFrame() {
     auto* mv = MV(); if (!mv) return;
