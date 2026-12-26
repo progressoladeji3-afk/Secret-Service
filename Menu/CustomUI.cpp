@@ -90,24 +90,18 @@ static void ClampPanel() {
     if (g_PW > PANEL_MAX_W) g_PW = PANEL_MAX_W;
     if (g_PH < PANEL_MIN_H) g_PH = PANEL_MIN_H;
     if (g_PH > PANEL_MAX_H) g_PH = PANEL_MAX_H;
+    if (g_PW > 1072.0f) g_PW = 1072.0f;
+    if (g_PH > 572.0f) g_PH = 572.0f;
     if (g_PX < 4.0f) g_PX = 4.0f;
     if (g_PY < 4.0f) g_PY = 4.0f;
-    if (g_PX > 2000.0f) g_PX = 2000.0f;
-    if (g_PY > 1200.0f) g_PY = 1200.0f;
+    if (g_PX > 1076.0f - g_PW) g_PX = 1076.0f - g_PW;
+    if (g_PY > 576.0f - g_PH) g_PY = 576.0f - g_PH;
 }
 
 static const float GTA_W = 1080.0f;
 static const float GTA_H = 580.0f;
 
-static void GetTouchFixed(float& outX, float& outY) {
-    float rawX = Input::GetTouchX();
-    float rawY = Input::GetTouchY();
-    if (rawX <= 800.0f && rawY <= 600.0f) { outX = rawX; outY = rawY; return; }
-    extern int (*ScreenGetWidth)();
-    int sw = ScreenGetWidth ? ScreenGetWidth() : 0;
-    if (sw > 0) { outX = rawX * (640.0f / (float)sw); outY = rawY * (640.0f / (float)sw); return; }
-    outX = rawX; outY = rawY;
-}
+
 
 static void DrawFrame() {
     auto* mv = MV(); if (!mv) return;
@@ -397,7 +391,9 @@ void CustomUI::Update(int dt) {
     extern bool* userPaused; extern bool* codePaused;
     if ((userPaused && *userPaused) || (codePaused && *codePaused)) return;
     if (!g_ExtraTried) { g_ExtraTexDelay -= dt; if (g_ExtraTexDelay <= 0) TryLoadExtraTextures(); }
-    float tx, ty; GetTouchFixed(tx, ty); bool down = Input::IsTouchDown();
+    float tx = Input::GetTouchX();
+    float ty = Input::GetTouchY();
+    bool down = Input::IsTouchDown();
     bool inHeader = PointIn(tx, ty, g_PX, g_PY, g_PW, 64.0f);
     bool inGrip = PointIn(tx, ty, g_PX + g_PW - 36.0f, g_PY + g_PH - 36.0f, 36.0f, 36.0f);
     if (down && !g_Pressing) {
@@ -417,7 +413,11 @@ void CustomUI::Update(int dt) {
             float dx = tx - g_PressX, dy = ty - g_PressY;
             if (dx * dx + dy * dy < 36 * 36) {
                 for (auto it = g_Hits.rbegin(); it != g_Hits.rend(); ++it)
-                    if (PointIn(tx, ty, it->x, it->y, it->w, it->h)) { if (it->onClick) it->onClick(); break; }
+                    if (PointIn(tx, ty, it->x, it->y, it->w, it->h)) {
+                        auto onClick = it->onClick;
+                        if (onClick) onClick();
+                        break;
+                    }
             }
         }
     }
