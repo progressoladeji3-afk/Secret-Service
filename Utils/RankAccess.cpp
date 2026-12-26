@@ -81,7 +81,7 @@ const char* RankAccess::RequiredRankName(SSFeature f)
         "Junior Agent",
         "Special Agent",
         "Senior Special Agent",
-        "Supervisory Special Agent",
+        "Sup. Special Agent",
         "Assistant Director",
         "Deputy Director",
         "Director",

@@ -28,7 +28,8 @@ static int g_LogoLoadDelayMs = 0;
 
 static float g_LogoX = 40.0f;
 static float g_LogoY = 160.0f;
-static const float LOGO_SIZE = 88.0f;
+static const float LOGO_W = 210.0f;
+static const float LOGO_H = 76.0f;
 static bool g_Dragging = false;
 static float g_DragOffX = 0.0f;
 static float g_DragOffY = 0.0f;
@@ -82,8 +83,8 @@ bool Branding::IsFloatingUnlocked()
 
 static bool PointInLogo(float x, float y)
 {
-    return x >= g_LogoX && x <= g_LogoX + LOGO_SIZE
-        && y >= g_LogoY && y <= g_LogoY + LOGO_SIZE;
+    return x >= g_LogoX && x <= g_LogoX + LOGO_W
+        && y >= g_LogoY && y <= g_LogoY + LOGO_H;
 }
 
 static bool IsGamePaused()
@@ -177,8 +178,8 @@ void Branding::Update(int dt)
 
     if (!g_FloatingUnlocked) return;
 
-    float tx = Input::GetTouchX();
-    float ty = Input::GetTouchY();
+    float tx, ty;
+    Input::GetTouchMenu(tx, ty);
     bool down = Input::IsTouchDown();
 
     if (down && !g_PressOnLogo && PointInLogo(tx, ty))
@@ -253,39 +254,26 @@ void Branding::DrawFloatingLogo()
 
     menuVSL->SetDrawWithFixedScale(true);
 
-    menuVSL->DrawRect(
-        CVector2D(g_LogoX - 4.0f, g_LogoY - 4.0f),
-        CVector2D(LOGO_SIZE + 8.0f, LOGO_SIZE + 8.0f),
-        CRGBA(0, 0, 0, 140)
-    );
-    menuVSL->DrawRect(
-        CVector2D(g_LogoX, g_LogoY),
-        CVector2D(LOGO_SIZE, LOGO_SIZE),
-        CRGBA(12, 28, 72, 230)
-    );
+    // Navy and gold badge button
+    const CRGBA gold(255, 200, 40, 255);
+    const CRGBA navy(12, 28, 72, 240);
+    menuVSL->DrawRect(CVector2D(g_LogoX - 3, g_LogoY - 3), CVector2D(LOGO_W + 6, LOGO_H + 6), gold);
+    menuVSL->DrawRect(CVector2D(g_LogoX, g_LogoY), CVector2D(LOGO_W, LOGO_H), navy);
+    menuVSL->DrawRect(CVector2D(g_LogoX + 4, g_LogoY + 4), CVector2D(LOGO_W - 8, 1.5f), gold);
+    menuVSL->DrawRect(CVector2D(g_LogoX + 4, g_LogoY + LOGO_H - 5.5f), CVector2D(LOGO_W - 8, 1.5f), gold);
 
     if (g_LogoOk && g_LogoSprite.m_pTexture)
     {
-        menuVSL->DrawSprite(
-            &g_LogoSprite,
-            CVector2D(g_LogoX + 6.0f, g_LogoY + 6.0f),
-            CVector2D(LOGO_SIZE - 12.0f, LOGO_SIZE - 12.0f)
-        );
+        menuVSL->DrawSprite(&g_LogoSprite, CVector2D(g_LogoX + 7, g_LogoY + 8), CVector2D(60, 60));
     }
     else
     {
-        menuVSL->DrawRect(
-            CVector2D(g_LogoX + 16.0f, g_LogoY + 16.0f),
-            CVector2D(LOGO_SIZE - 32.0f, LOGO_SIZE - 32.0f),
-            CRGBA(255, 200, 40, 255)
-        );
-        menuVSL->DrawString(
-            "~y~SS",
-            CVector2D(g_LogoX + LOGO_SIZE * 0.5f, g_LogoY + LOGO_SIZE * 0.36f),
-            CRGBA(12, 28, 72, 255),
-            ALIGN_CENTER
-        );
+        menuVSL->DrawRect(CVector2D(g_LogoX + 17, g_LogoY + 18), CVector2D(40, 40), gold);
+        menuVSL->DrawString("SS", CVector2D(g_LogoX + 37, g_LogoY + 27), navy, ALIGN_CENTER);
     }
+
+    menuVSL->DrawString("~w~SECRET", CVector2D(g_LogoX + 137, g_LogoY + 14), CRGBA(255, 255, 255, 255), ALIGN_CENTER);
+    menuVSL->DrawString("~w~SERVICE", CVector2D(g_LogoX + 137, g_LogoY + 40), CRGBA(255, 255, 255, 255), ALIGN_CENTER);
 }
 
 // Danilo-style proximity tick when near FBI Rancher or HQ (before floating unlocked)
@@ -323,8 +311,8 @@ void Branding::DrawProximityTick()
                         CRGBA(255, 255, 255, 255), ALIGN_CENTER);
 
     // Touch handling for the tick
-    float tx = Input::GetTouchX();
-    float ty = Input::GetTouchY();
+    float tx, ty;
+    Input::GetTouchMenu(tx, ty);
     bool down = Input::IsTouchDown();
 
     bool inTick = (tx >= x && tx <= x + TICK_SIZE && ty >= y && ty <= y + TICK_SIZE);

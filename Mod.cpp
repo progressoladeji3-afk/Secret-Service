@@ -102,19 +102,6 @@ void Mod::Update(int dt)
     if (Branding::WasLogoTapped())
         openMenu = true;
 
-    // Secondary: phone widget still works once floating is unlocked
-    if (Branding::IsFloatingUnlocked() && Menu::m_State == MenuState::Closed &&
-        CleoFunctions::IS_WIDGET_PRESSED(37))
-    {
-        static int s_WidgetCooldown = 0;
-        s_WidgetCooldown += dt;
-        if (s_WidgetCooldown > 400)
-        {
-            openMenu = true;
-            s_WidgetCooldown = 0;
-        }
-    }
-
     if (openMenu)
     {
         Log::Info("OpenMain triggered");

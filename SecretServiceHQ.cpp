@@ -27,7 +27,6 @@ static int s_AwayTimer = 0;
 static int s_MarkerRetryTimer = 0;
 static int s_MarkerAttempts = 0;
 static int s_PromptRepeatTimer = 0;
-static int s_WidgetCooldown = 0;
 static int s_PickupRequestTimer = 0;
 static bool s_PickupModelRequested = false;
 
@@ -116,15 +115,6 @@ void SecretServiceHQ::Update(int dt)
         if (m_RecruitState == RecruitState::None && s_NearTimer > 800)
             OpenRecruitmentPrompt();
 
-        if (m_RecruitState == RecruitState::WaitingChoice)
-        {
-            s_WidgetCooldown += dt;
-            if (s_WidgetCooldown > 350 && CleoFunctions::IS_WIDGET_PRESSED(37))
-            {
-                s_WidgetCooldown = 0;
-                AcceptRecruitment();
-            }
-        }
     }
     else
     {
@@ -290,7 +280,6 @@ void SecretServiceHQ::OpenRecruitmentPrompt()
     m_RecruitmentOpen = true;
     m_RecruitState = RecruitState::WaitingChoice;
     s_PromptRepeatTimer = 0;
-    s_WidgetCooldown = 0;
 
     Branding::UnlockFloatingLogo();
 
@@ -299,7 +288,7 @@ void SecretServiceHQ::OpenRecruitmentPrompt()
     else
     {
         CleoFunctions::SHOW_TEXT_BOX("SS_WEL");
-        Menu::ShowNotification("SECRET SERVICE — Accept: phone widget | Decline: walk away");
+        Menu::ShowNotification("SECRET SERVICE — Install MenuVSL to apply | Walk away to decline");
     }
 
     Log::Info("Recruitment prompt opened");
