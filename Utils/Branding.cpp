@@ -40,8 +40,8 @@ static bool g_MovedBeyondTap = false;
 static const float TAP_SLOP = 16.0f;
 
 static const float LOGO_MIN = 2.0f;
-static const float LOGO_MAX_X = 2400.0f;
-static const float LOGO_MAX_Y = 1400.0f;
+static const float LOGO_MAX_X = 990.0f;
+static const float LOGO_MAX_Y = 490.0f;
 
 // Only show floating logo after the player has visited HQ (or closed a menu once)
 static bool g_FloatingUnlocked = false;
@@ -306,7 +306,6 @@ void Branding::DrawProximityTick()
     if (!menuVSL || !Mod::m_HasCleoInitialized) return;
     if (Menu::m_Visible) return;
     if (IsGamePaused()) return;
-    if (Mod::m_IsAgent) return;
     if (!g_NearFBI && !SecretServiceHQ::m_PlayerNearHQ) return;
 
     // Only show the tick when the floating logo is not yet unlocked OR when near FBI car
