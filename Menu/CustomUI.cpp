@@ -143,14 +143,15 @@ static void DrawHeader(const char* title, const char* subtitle)
 
 // Main title WHITE, subtitle YELLOW; locked shows [LOCK] + Required Rank
 static void DrawMenuItem(float& y, bool alt, const char* title, const char* yellowSub,
-                         bool locked, const char* lockRank, std::function<void()> onClick)
+                         bool locked, const char* lockRank, std::function<void()> onClick,
+                         float rowHeight = 54.0f, float rowGap = 6.0f)
 {
     auto* mv = MV();
     if (!mv) return;
 
     const float rx = g_PX + 10;
     const float rw = g_PW - 20;
-    const float rh = 76.0f;
+    const float rh = rowHeight;
 
     CRGBA bg = locked ? CRGBA(25, 28, 40, 240) : (alt ? COL_NAVY_ROW2 : COL_NAVY_ROW);
     mv->DrawRect(CVector2D(rx, y), CVector2D(rw, rh), bg);
@@ -175,7 +176,13 @@ static void DrawMenuItem(float& y, bool alt, const char* title, const char* yell
     if (!locked && onClick)
         AddHit(rx, y, rw, rh, std::move(onClick));
 
-    y += rh + 10.0f;
+    y += rh + rowGap;
+}
+
+static void DrawMainMenuItem(float& y, bool alt, const char* title, const char* yellowSub,
+                             bool locked, const char* lockRank, std::function<void()> onClick)
+{
+    DrawMenuItem(y, alt, title, yellowSub, locked, lockRank, std::move(onClick), 76.0f, 10.0f);
 }
 
 static void DrawButton(float x, float y, float w, float h, const char* label, CRGBA bg, std::function<void()> onClick)
@@ -218,7 +225,7 @@ static void DrawMain()
     {
         // PAGE 1 — three Junior-unlocked entries
         bool p = RankAccess::Can(SSFeature::AgentProfile);
-        DrawMenuItem(y, false, "~w~1. AGENT PROFILE", "~y~Name, rank and ID",
+        DrawMainMenuItem(y, false, "~w~1. AGENT PROFILE", "~y~Name, rank and ID",
                      !p, RankAccess::RequiredRankName(SSFeature::AgentProfile),
                      []() { Menu::OpenProfile(); });
 
@@ -228,27 +235,27 @@ static void DrawMain()
             bool duty = RankAccess::Can(SSFeature::DutyToggle);
             if (Mod::m_Enabled)
             {
-                DrawMenuItem(y, true, "~w~2. GO OFF DUTY", "~y~Stand down from service",
+                DrawMainMenuItem(y, true, "~w~2. GO OFF DUTY", "~y~Stand down from service",
                              !duty, RankAccess::RequiredRankName(SSFeature::DutyToggle),
                              []() { Mod::ToggleDuty(false); Menu::ShowNotification("Off duty."); });
             }
             else
             {
-                DrawMenuItem(y, true, "~w~2. GO ON DUTY", "~y~Report for duty",
+                DrawMainMenuItem(y, true, "~w~2. GO ON DUTY", "~y~Report for duty",
                              !duty, RankAccess::RequiredRankName(SSFeature::DutyToggle),
                              []() { Mod::ToggleDuty(true); Menu::ShowNotification("On duty."); });
             }
         }
         else
         {
-            DrawMenuItem(y, true, "~w~2. RECRUITMENT", "~y~Join the Service",
+            DrawMainMenuItem(y, true, "~w~2. RECRUITMENT", "~y~Join the Service",
                          false, "",
                          []() { Menu::OpenRecruitment(); });
         }
 
         // #3 basic patrol / assignments info (Junior can open)
         bool basic = RankAccess::Can(SSFeature::BasicAssignments);
-        DrawMenuItem(y, false, "~w~3. SECURITY PATROL", "~y~Junior field jobs",
+        DrawMainMenuItem(y, false, "~w~3. SECURITY PATROL", "~y~Junior field jobs",
                      !basic, RankAccess::RequiredRankName(SSFeature::BasicAssignments),
                      []() { Menu::OpenAssignment(); });
 
@@ -258,17 +265,17 @@ static void DrawMain()
     else if (g_MainPage == 1)
     {
         bool a = RankAccess::Can(SSFeature::AvailableAssignments);
-        DrawMenuItem(y, false, "~w~4. ASSIGNMENTS", "~y~Available missions",
+        DrawMainMenuItem(y, false, "~w~4. ASSIGNMENTS", "~y~Available missions",
                      !a, RankAccess::RequiredRankName(SSFeature::AvailableAssignments),
                      []() { Menu::OpenAssignment(); });
 
         bool act = RankAccess::Can(SSFeature::ActiveAssignment);
-        DrawMenuItem(y, true, "~w~5. ACTIVE ASSIGNMENT", "~y~Current operation",
+        DrawMainMenuItem(y, true, "~w~5. ACTIVE ASSIGNMENT", "~y~Current operation",
                      !act, RankAccess::RequiredRankName(SSFeature::ActiveAssignment),
                      []() { Menu::OpenAssignment(); });
 
         bool vip = RankAccess::Can(SSFeature::VipEscort);
-        DrawMenuItem(y, false, "~w~6. VIP PROTECTION", "~y~Escort and motorcade",
+        DrawMainMenuItem(y, false, "~w~6. VIP PROTECTION", "~y~Escort and motorcade",
                      !vip, RankAccess::RequiredRankName(SSFeature::VipEscort),
                      []() { Menu::ShowNotification("VIP Protection — coming soon"); });
 
@@ -278,17 +285,17 @@ static void DrawMain()
     else
     {
         bool team = RankAccess::Can(SSFeature::SecurityTeam);
-        DrawMenuItem(y, false, "~w~7. SECURITY TEAM", "~y~Bodyguards and commands",
+        DrawMainMenuItem(y, false, "~w~7. SECURITY TEAM", "~y~Bodyguards and commands",
                      !team, RankAccess::RequiredRankName(SSFeature::SecurityTeam),
                      []() { Menu::ShowNotification("Security Team — coming soon"); });
 
         bool veh = RankAccess::Can(SSFeature::VehicleManagement);
-        DrawMenuItem(y, true, "~w~8. VEHICLES", "~y~Garage and convoy",
+        DrawMainMenuItem(y, true, "~w~8. VEHICLES", "~y~Garage and convoy",
                      !veh, RankAccess::RequiredRankName(SSFeature::VehicleManagement),
                      []() { Menu::ShowNotification("Vehicle Management — coming soon"); });
 
         bool radio = RankAccess::Can(SSFeature::RadioDispatch);
-        DrawMenuItem(y, false, "~w~9. RADIO DISPATCH", "~y~Alerts and orders",
+        DrawMainMenuItem(y, false, "~w~9. RADIO DISPATCH", "~y~Alerts and orders",
                      !radio, RankAccess::RequiredRankName(SSFeature::RadioDispatch),
                      []() { Menu::OpenRadio(); });
 
