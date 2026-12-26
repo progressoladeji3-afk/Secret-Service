@@ -11,6 +11,7 @@
 #include "../Utils/RankAccess.h"
 
 #include "menuvsl/IMenuVSL.h"
+#include "menuvsl/IScreenButton.h"
 
 #include <string>
 #include <vector>
@@ -67,10 +68,6 @@ static bool g_Classified = false;
 // The game can report the previous touch position for the first frame of a
 // new touch, so wait this long before deciding what the finger landed on.
 static const int TOUCH_SETTLE_MS = 40;
-
-// TEMPORARY: on-screen touch readout. Set to false once touch is confirmed.
-static const bool SS_TOUCH_DEBUG = true;
-static const char* g_LastTap = "-";
 
 static CSprite2d g_AgentSprite;
 static CSprite2d g_MissionSprite;
@@ -143,6 +140,60 @@ static bool TouchInFixedRect(float rawX, float rawY, float fx, float fy, float f
 static void GetTouchRaw(float& outX, float& outY) {
     outX = Input::GetTouchX();
     outY = Input::GetTouchY();
+}
+
+// Button presses are detected by MenuVSL: an invisible MenuVSL screen button
+// sits exactly over each button we draw. The look of the menu is unchanged.
+static const int MAX_TOUCH_BUTTONS = 12;
+static IScreenButton* g_TouchButtons[MAX_TOUCH_BUTTONS] = {};
+static int g_PendingTap = -1;
+static bool g_Dragged = false;
+
+static bool WriteBlankPng(const std::string& path) {
+    static const unsigned char png[] = {
+        0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00,0x00,0x00,0x0d,0x49,0x48,0x44,0x52,
+        0x00,0x00,0x00,0x08,0x00,0x00,0x00,0x08,0x08,0x06,0x00,0x00,0x00,0xc4,0x0f,0xbe,
+        0x8b,0x00,0x00,0x00,0x0d,0x49,0x44,0x41,0x54,0x78,0xda,0x63,0x60,0x18,0x05,0x20,
+        0x00,0x00,0x01,0x08,0x00,0x01,0x5d,0xb7,0x19,0x0d,0x00,0x00,0x00,0x00,0x49,0x45,
+        0x4e,0x44,0xae,0x42,0x60,0x82 };
+    FILE* file = fopen(path.c_str(), "wb");
+    if (!file) return false;
+    bool ok = fwrite(png, 1, sizeof(png), file) == sizeof(png);
+    fclose(file);
+    return ok;
+}
+
+static void CreateTouchButtons() {
+    if (g_TouchButtons[0]) return;
+    auto* mv = MV(); if (!mv) return;
+    std::string path = SSConfig::GetConfigFolder() + "/assets/touch_blank.png";
+    if (!WriteBlankPng(path)) { Log::Error("CustomUI: cannot write " + path); return; }
+    for (int i = 0; i < MAX_TOUCH_BUTTONS; ++i) {
+        IScreenButton* b = mv->AddScreenButton(CVector2D(-5000.0f, -5000.0f), path, CVector2D(1.0f, 1.0f));
+        if (!b) return;
+        b->onClick = [i]() { g_PendingTap = i; };
+        g_TouchButtons[i] = b;
+    }
+    Log::Info("CustomUI: MenuVSL touch buttons ready");
+}
+
+// Move the MenuVSL buttons over what is on screen now.
+static void PlaceTouchButtons() {
+    for (int i = 0; i < MAX_TOUCH_BUTTONS; ++i) {
+        IScreenButton* b = g_TouchButtons[i];
+        if (!b) continue;
+        if (i < (int)g_Hits.size()) {
+            const HitBtn& h = g_Hits[i];
+            float cx = h.x + h.w * 0.5f, cy = h.y + h.h * 0.5f;
+            float w = h.w, ht = h.h;
+            FixedToScreen(cx, cy);
+            FixedToScreen(w, ht);
+            b->m_Position = CVector2D(cx, cy);
+            b->m_Size = CVector2D(w, ht);
+        } else {
+            b->m_Position = CVector2D(-5000.0f, -5000.0f);
+        }
+    }
 }
 
 static void DrawFrame() {
@@ -434,6 +485,20 @@ void CustomUI::Update(int dt) {
     if ((userPaused && *userPaused) || (codePaused && *codePaused)) return;
     if (!g_ExtraTried) { g_ExtraTexDelay -= dt; if (g_ExtraTexDelay <= 0) TryLoadExtraTextures(); }
 
+    CreateTouchButtons();
+
+    // Run the press MenuVSL reported.
+    if (g_PendingTap >= 0) {
+        int tapped = g_PendingTap;
+        g_PendingTap = -1;
+        if (!g_Dragged && tapped < (int)g_Hits.size()) {
+            auto action = g_Hits[tapped].onClick;
+            if (action) action();
+            if (!Menu::m_Visible) HideTouchButtons();
+            return;
+        }
+    }
+
     float rawX, rawY;
     GetTouchRaw(rawX, rawY);
     bool down = Input::IsTouchDown();
@@ -446,6 +511,7 @@ void CustomUI::Update(int dt) {
 
     if (down && !g_Pressing) {
         g_Pressing = true;
+        g_Dragged = false;
         g_Classified = false;
         g_DownMs = 0;
         g_PanelDragging = false;
@@ -468,6 +534,10 @@ void CustomUI::Update(int dt) {
         }
     }
     if (down) {
+        if (g_PanelDragging || g_PanelResizing) {
+            float dx = fx - g_PressX, dy = fy - g_PressY;
+            if (dx * dx + dy * dy >= 20.0f * 20.0f) g_Dragged = true;
+        }
         if (g_PanelResizing) {
             g_PW = g_ResizeStartW + (fx - g_ResizeStartTX);
             g_PH = g_ResizeStartH + (fy - g_ResizeStartTY);
@@ -486,38 +556,18 @@ void CustomUI::Update(int dt) {
         g_PanelResizing = false;
         g_Pressing = false;
 
-        // A very quick tap is never classified, and always counts as a tap.
-        float dx = fx - g_PressX, dy = fy - g_PressY;
-        bool swiped = g_Classified && (dx * dx + dy * dy >= 80.0f * 80.0f);
-        if (wasDragOrResize) {
-            g_LastTap = "DRAG";
-        } else if (swiped) {
-            g_LastTap = "SWIPE";
-        } else {
-            g_LastTap = "MISS";
-            for (auto it = g_Hits.rbegin(); it != g_Hits.rend(); ++it) {
-                if (TouchInFixedRect(rawX, rawY, it->x, it->y, it->w, it->h, 14.0f)) {
-                    g_LastTap = "HIT";
-                    Log::Info("CustomUI: button tapped");
-                    if (it->onClick) it->onClick();
-                    break;
-                }
-            }
+        if (wasDragOrResize && g_Classified) {
+            float dx = fx - g_PressX, dy = fy - g_PressY;
+            // A real drag must not also press the button it ends on.
+            if (dx * dx + dy * dy >= 20.0f * 20.0f) g_Dragged = true;
         }
     }
 }
 
-static void DrawTouchDebug() {
-    auto* mv = MV(); if (!mv) return;
-    float x, y; GetTouchRaw(x, y);
-    int sw, sh; GetScreenSize(sw, sh);
-    char buf[128];
-    snprintf(buf, sizeof(buf), "TOUCH %d  X %d Y %d  SCREEN %dx%d  %s",
-             Input::IsTouchDown() ? 1 : 0, (int)x, (int)y, sw, sh, g_LastTap);
-    mv->DrawRect(CVector2D(6.0f, 6.0f), CVector2D(620.0f, 30.0f), CRGBA(0, 0, 0, 200));
-    mv->DrawString(buf, CVector2D(12.0f, 10.0f), COL_WHITE, ALIGN_LEFT);
-    float fx = x, fy = y; ScreenToFixed(fx, fy);
-    mv->DrawRect(CVector2D(fx - 6.0f, fy - 6.0f), CVector2D(12.0f, 12.0f), COL_RED);
+void CustomUI::HideTouchButtons() {
+    g_PendingTap = -1;
+    ClearHits();
+    PlaceTouchButtons();
 }
 
 void CustomUI::Draw() {
@@ -536,5 +586,5 @@ void CustomUI::Draw() {
     case MenuState::AgentCommands: DrawAgentCmds(); break;
     default: break;
     }
-    if (SS_TOUCH_DEBUG) DrawTouchDebug();
+    PlaceTouchButtons();
 }

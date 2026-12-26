@@ -5,6 +5,7 @@
 #include "../SecretServiceHQ.h"
 #include "../Mod.h"
 #include "../Menu/Menu.h"
+#include "../Menu/CustomUI.h"
 
 #include <mod/amlmod.h>
 #include <string>
@@ -150,6 +151,8 @@ void Branding::Init()
     g_LogoLoadDelayMs = 2000;
     g_LogoTried = false;
     g_FloatingUnlocked = false;
+
+    CustomUI::Init();
 
     // Do NOT rely on MenuVSL AddOnRender — SAADOX and other graphics mods
     // often break it. Drawing is done from Mod::Draw (PreRenderEnd) instead.
