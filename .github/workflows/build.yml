@@ -2,7 +2,7 @@ name: Build Secret Service Mod
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "menu-corrections-build89" ]
   workflow_dispatch:
 
 jobs:
