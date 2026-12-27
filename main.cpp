@@ -22,6 +22,7 @@
 cleo_ifs_t* cleo = NULL;
 
 #include "isautils.h"
+#include "Utils/Audio.h"
 ISAUtils* sautils = NULL;
 
 struct CVector2D_Touch { float x, y; };
@@ -188,6 +189,7 @@ extern "C" void OnModLoad()
     __reg_op_func(SS_SEND_TOUCH, SS_SEND_TOUCH);
 
     SSConfig::Load();
+    Audio::Init();
     Mod::Init();
     Branding::Init();
 

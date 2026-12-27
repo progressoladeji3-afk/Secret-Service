@@ -12,6 +12,7 @@ LOCAL_SRC_FILES  := main.cpp \
                     Menu/CustomUI.cpp \
                     Menu/Draw.cpp \
                     Utils/Log.cpp \
+                    Utils/Audio.cpp \
                     Utils/Input.cpp \
                     Utils/Config.cpp \
                     Utils/CleoFunctions.cpp \

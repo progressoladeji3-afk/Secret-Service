@@ -2,6 +2,7 @@
 #include "Mod.h"
 #include "AgentProfile.h"
 #include "Menu/Menu.h"
+#include "Utils/Audio.h"
 #include "Utils/Branding.h"
 #include "Utils/CleoFunctions.h"
 #include "Utils/Input.h"
@@ -54,13 +55,17 @@ static bool In(const Box& b, float x, float y)
     return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 }
 
-static void Beep() { CleoFunctions::PLAY_SOUND(1056); }
+// Speaks the line, or beeps if the voice plugin is missing
+static void Radio(const char* line)
+{
+    if (Audio::Ready()) Audio::Say(line);
+    else CleoFunctions::PLAY_SOUND(1056);
+}
 
 static void SetStage(Stage s)
 {
     s_Stage = s;
     s_Pressing = false;
-    Beep();
 }
 
 static void ClearPost()
@@ -78,7 +83,8 @@ static void Fail(const char* why)
     AgentProfile::m_FailedProtections++;
     AgentProfile::AddReputation(-10);
     Menu::ShowNotification(std::string(why) + " Reputation -10.", 5000);
-    Beep();
+    Audio::Stop();
+    Radio("failed");
 }
 
 static void Succeed()
@@ -88,10 +94,12 @@ static void Succeed()
     const AgentRank before = AgentProfile::m_Rank;
     AgentProfile::AddReputation(25);
     SetStage(Stage::Report);
+    Radio("secure");
     if (AgentProfile::m_Rank != before)
     {
         Menu::ShowNotification("PROMOTED: " + AgentProfile::GetRankName(), 6000);
         Mod::WearSuit();
+        Radio("promoted");
     }
 }
 
@@ -104,13 +112,18 @@ static void Choose(bool left)
             AgentProfile::m_TotalAssignments++;
             AgentProfile::Save();
             SetStage(Stage::Confirm);
+            Audio::Stop();
+            Radio("accept");
+            Radio("confirm");
         }
         else
         {
             s_Stage = Stage::Idle;
             s_Wait = 60000;
             Menu::ShowNotification("Dispatch: Understood. Assignment passed on.", 4000);
-            Beep();
+            Audio::Stop();
+            Radio("decline");
+            Radio("declined");
         }
     }
     else if (s_Stage == Stage::Confirm)
@@ -119,14 +132,15 @@ static void Choose(bool left)
         s_Sphere = CleoFunctions::CREATE_SPHERE(POST_X, POST_Y, POST_Z, 3.0f);
         s_Stage = Stage::EnRoute;
         Menu::ShowNotification(left ? "Agent: Roger that." : "Agent: Copy that.", 3000);
-        Beep();
+        Audio::Stop();
+        Radio(left ? "roger" : "copy");
     }
     else if (s_Stage == Stage::Report)
     {
         s_Stage = Stage::Idle;
         s_Wait = 60000;
         Menu::ShowNotification(left ? "Agent: Roger that." : "Agent: Copy that.", 3000);
-        Beep();
+        Radio(left ? "roger" : "copy");
     }
 }
 
@@ -166,6 +180,7 @@ void Ops::Update(int dt)
     if (!Mod::m_Enabled)
     {
         if (active) Fail("Assignment abandoned.");
+        if (s_Stage == Stage::Call) Audio::Stop();
         s_Stage = Stage::Idle;
         s_Wait = 8000;
         return;
@@ -180,6 +195,7 @@ void Ops::Update(int dt)
         if (!Menu::m_Visible && (s_Wait -= dt) <= 0)
         {
             SetStage(Stage::Call);
+            Radio("call");
             Log::Info("Dispatch: assignment offered");
         }
         return;
@@ -198,11 +214,12 @@ void Ops::Update(int dt)
             s_Hold = 30000;
             s_Away = 0;
             Menu::ShowNotification("Dispatch: Hold your post.", 3000);
-            Beep();
+            Radio("onpost");
         }
     }
     else if (s_Distance > 25.0f)
     {
+        if (!s_Away) Radio("return");
         if ((s_Away += dt) > 10000) Fail("You left your post.");
     }
     else

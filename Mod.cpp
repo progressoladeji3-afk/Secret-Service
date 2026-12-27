@@ -1,6 +1,7 @@
 #include "Mod.h"
 #include "Kit.h"
 #include "Ops.h"
+#include "Utils/Audio.h"
 
 #include "Utils/Log.h"
 #include "Utils/Input.h"
@@ -11,6 +12,9 @@
 #include "SecretServiceHQ.h"
 #include "Menu/Menu.h"
 #include "Menu/Draw.h"
+
+extern bool* userPaused;
+extern bool* codePaused;
 
 unsigned int Mod::m_TimePassed = 0;
 bool Mod::m_Enabled = false;
@@ -90,6 +94,7 @@ void Mod::Update(int dt)
     if (!m_HasCleoInitialized) return;
 
     Ops::Update(dt);
+    Audio::Update((userPaused && *userPaused) || (codePaused && *codePaused));
     Kit::Update();
 
     // Rebuilding CJ's model is only done with the menu closed, on foot, after a short pause
