@@ -23,6 +23,7 @@ cleo_ifs_t* cleo = NULL;
 
 #include "isautils.h"
 #include "Utils/Audio.h"
+#include "Utils/CleoFunctions.h"
 extern bool (*CalcScreenCoors)(const CVector&, CVector*, float*, float*, bool, bool);
 ISAUtils* sautils = NULL;
 
