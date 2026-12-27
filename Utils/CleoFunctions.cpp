@@ -25,6 +25,15 @@ static DEFOPCODE(01B2, GIVE_WEAPON_TO_CHAR, iii);
 static DEFOPCODE(035F, ADD_ARMOUR_TO_CHAR, ii);
 static DEFOPCODE(018C, ADD_ONE_OFF_SOUND, fffi);
 
+static DEFOPCODE(01F0, SET_MAX_WANTED_LEVEL, i);
+static DEFOPCODE(0110, CLEAR_WANTED_LEVEL, i);
+static DEFOPCODE(009A, CREATE_CHAR, iifffv);
+static DEFOPCODE(009B, DELETE_CHAR, i);
+static DEFOPCODE(056D, DOES_CHAR_EXIST, i);
+static DEFOPCODE(0173, SET_CHAR_HEADING, if);
+static DEFOPCODE(0350, SET_CHAR_STAY_IN_SAME_PLACE, ii);
+static DEFOPCODE(02CE, GET_GROUND_Z, fffv);
+
 // Models / objects
 static DEFOPCODE(0247, REQUEST_MODEL, i);
 static DEFOPCODE(0248, HAS_MODEL_LOADED, i);
@@ -244,4 +253,46 @@ bool CleoFunctions::IS_PLAYER_IN_ANY_CAR(int playerId)
     if (!sautils) return false;
     int actor = GET_PLAYER_ACTOR(playerId);
     return actor > 0 && sautils->ScriptCommand(&scm_IS_CHAR_IN_ANY_CAR, actor);
+}
+
+void CleoFunctions::NO_POLICE(int playerId)
+{
+    if (!sautils) return;
+    sautils->ScriptCommand(&scm_SET_MAX_WANTED_LEVEL, 0);
+    sautils->ScriptCommand(&scm_CLEAR_WANTED_LEVEL, playerId);
+}
+
+int CleoFunctions::CREATE_CHAR(int pedType, int model, float x, float y, float z, float heading)
+{
+    if (!sautils) return 0;
+    int handle = 0;
+    sautils->ScriptCommand(&scm_CREATE_CHAR, pedType, model, x, y, z, &handle);
+    if (handle)
+    {
+        sautils->ScriptCommand(&scm_SET_CHAR_HEADING, handle, heading);
+        sautils->ScriptCommand(&scm_SET_CHAR_STAY_IN_SAME_PLACE, handle, 1);
+    }
+    return handle;
+}
+
+void CleoFunctions::DELETE_CHAR(int handle)
+{
+    if (sautils) sautils->ScriptCommand(&scm_DELETE_CHAR, handle);
+}
+
+bool CleoFunctions::CHAR_EXISTS(int handle)
+{
+    return sautils && sautils->ScriptCommand(&scm_DOES_CHAR_EXIST, handle);
+}
+
+void CleoFunctions::SET_CHAR_HEADING(int handle, float heading)
+{
+    if (sautils) sautils->ScriptCommand(&scm_SET_CHAR_HEADING, handle, heading);
+}
+
+float CleoFunctions::GROUND_Z(float x, float y, float z)
+{
+    float ground = z;
+    if (sautils) sautils->ScriptCommand(&scm_GET_GROUND_Z, x, y, z, &ground);
+    return ground;
 }

@@ -19,15 +19,16 @@ struct KitDef
 #define DRESS_SHOE { "shoedressblk", "shoe" }
 #define BOOTS      { "timberhike", "bask1" }
 
+// The uniform textures replace CJ's suit colours in player.img
 static const KitDef KITS[8] = {
-    { "Black suit",        "Pistol",           { "suit1blk", "suit1" },     BLACK_TR, DRESS_SHOE,   0, { {22, 346, 102}, {0, 0, 0} } },
-    { "White shirt",       "Silenced pistol",  { "tshirtwhite", "tshirt" }, BLACK_TR, DRESS_SHOE,  50, { {23, 347, 120}, {0, 0, 0} } },
-    { "Field tactical",    "Pistol + MP5",     { "tshirtproblk", "tshirt" }, { "worktrgrey", "worktr" }, BOOTS, 100, { {22, 346, 102}, {29, 353, 240} } },
-    { "Counter Assault",   "Desert Eagle + M4", { "hoodyAblack", "hoodyA" }, { "worktrgrey", "worktr" }, BOOTS, 100, { {24, 348, 56}, {31, 356, 300} } },
-    { "Grey command suit", "Desert Eagle + MP5", { "suit1grey", "suit1" }, { "suit1trgrey", "suit1tr" }, DRESS_SHOE, 100, { {24, 348, 63}, {29, 353, 240} } },
-    { "Deputy suit",       "Desert Eagle + M4", { "suit1grey", "suit1" },   BLACK_TR, DRESS_SHOE, 100, { {24, 348, 70}, {31, 356, 300} } },
-    { "Director tuxedo",   "Silenced pistol",  { "tuxedo", "suit2" },       BLACK_TR, DRESS_SHOE, 100, { {23, 347, 170}, {0, 0, 0} } },
-    { "Director General",  "Desert Eagle",     { "tuxedo", "suit2" },       BLACK_TR, DRESS_SHOE, 100, { {24, 348, 100}, {0, 0, 0} } },
+    { "Black suit and tie",  "Silenced pistol",       { "suit1blk", "suit1" },    BLACK_TR, DRESS_SHOE,   0, { {23, 347, 120}, {0, 0, 0} } },
+    { "White shirt and tie", "Silenced pistol",       { "suit1yellow", "suit1" }, BLACK_TR, DRESS_SHOE,  50, { {23, 347, 150}, {0, 0, 0} } },
+    { "Shirt and vest",      "Silenced pistol + MP5", { "suit1gang", "suit1" },   BLACK_TR, BOOTS,      100, { {23, 347, 150}, {29, 353, 240} } },
+    { "Counter Assault",     "Desert Eagle + M4",     { "suit1red", "suit1" },    BLACK_TR, BOOTS,      100, { {24, 348, 56}, {31, 356, 300} } },
+    { "Service jacket",      "Desert Eagle + MP5",    { "suit1blue", "suit1" },   BLACK_TR, DRESS_SHOE, 100, { {24, 348, 63}, {29, 353, 240} } },
+    { "Black overcoat",      "Desert Eagle + M4",     { "suit1grey", "suit1" },   BLACK_TR, DRESS_SHOE, 100, { {24, 348, 70}, {31, 356, 300} } },
+    { "Director overcoat",   "Silenced pistol",       { "suit1grey", "suit1" },   BLACK_TR, DRESS_SHOE, 100, { {23, 347, 170}, {0, 0, 0} } },
+    { "Director General",    "Desert Eagle",          { "tuxedo", "suit2" },      BLACK_TR, DRESS_SHOE, 100, { {24, 348, 100}, {0, 0, 0} } },
 };
 
 static int Clamp(int i) { return i < 0 ? 0 : (i > 7 ? 7 : i); }

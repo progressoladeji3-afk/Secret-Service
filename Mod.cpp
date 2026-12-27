@@ -1,6 +1,7 @@
 #include "Mod.h"
 #include "Kit.h"
 #include "Ops.h"
+#include "Team.h"
 #include "Utils/Audio.h"
 
 #include "Utils/Log.h"
@@ -78,7 +79,7 @@ void Mod::Update(int dt)
     m_TimePassed += dt;
 
     // While the menu or floating logo is being touched, the game ignores those swipes
-    Input::SetGameTouchBlocked(Menu::m_Visible || Branding::IsHoldingLogo() || Ops::IsTouching());
+    Input::SetGameTouchBlocked(Menu::m_Visible || Branding::IsHoldingLogo() || Ops::IsTouching() || Team::IsTouching());
 
     if (!m_HasCleoInitialized && CleoFunctions::PLAYER_DEFINED(0))
     {
@@ -93,7 +94,16 @@ void Mod::Update(int dt)
 
     if (!m_HasCleoInitialized) return;
 
+    // Police leave agents alone
+    static int s_PoliceTimer = 0;
+    if (m_IsAgent && (s_PoliceTimer += dt) > 500 && CleoFunctions::PLAYER_DEFINED(0))
+    {
+        s_PoliceTimer = 0;
+        CleoFunctions::NO_POLICE(0);
+    }
+
     Ops::Update(dt);
+    Team::Update(dt);
     Audio::Update((userPaused && *userPaused) || (codePaused && *codePaused));
     Kit::Update();
 

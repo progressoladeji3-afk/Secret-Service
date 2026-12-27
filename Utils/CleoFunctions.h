@@ -25,6 +25,12 @@ public:
     static void ADD_PLAYER_ARMOUR(int playerId, int amount);
     static void GIVE_PLAYER_WEAPON(int playerId, int weapon, int ammo);
     static void PLAY_SOUND(int soundId);
+    static void NO_POLICE(int playerId);
+    static int CREATE_CHAR(int pedType, int model, float x, float y, float z, float heading);
+    static void DELETE_CHAR(int handle);
+    static bool CHAR_EXISTS(int handle);
+    static void SET_CHAR_HEADING(int handle, float heading);
+    static float GROUND_Z(float x, float y, float z);
     static bool IS_PLAYER_IN_ANY_CAR(int playerId);
     static float DISTANCE_BETWEEN_POINTS(float x1, float y1, float z1, float x2, float y2, float z2);
     static void SHOW_TEXT_BOX(const char* gxt);

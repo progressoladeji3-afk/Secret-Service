@@ -20,6 +20,7 @@ extern int (*ScreenGetHeight)();
 enum class Stage { Idle, Call, Confirm, EnRoute, Holding, Report };
 
 static const float POST_X = 1479.0f, POST_Y = -1673.0f, POST_Z = 13.1f; // Pershing Square
+static const float PERIMETER = 35.0f;
 
 static Stage s_Stage = Stage::Idle;
 static int s_Wait = 8000;       // until the next call
@@ -33,7 +34,7 @@ static float s_PressX = 0, s_PressY = 0;
 
 static bool Paused() { return (userPaused && *userPaused) || (codePaused && *codePaused); }
 
-static bool WindowOpen() { return s_Stage == Stage::Call || s_Stage == Stage::Confirm || s_Stage == Stage::Report; }
+static bool DialogOpen() { return s_Stage == Stage::Call || s_Stage == Stage::Confirm || s_Stage == Stage::Report; }
 
 struct Box { float x, y, w, h; };
 
@@ -146,7 +147,7 @@ static void Choose(bool left)
 
 static void UpdateTouch()
 {
-    if (!WindowOpen() || Menu::m_Visible) { s_Pressing = false; return; }
+    if (!DialogOpen() || Menu::m_Visible) { s_Pressing = false; return; }
 
     float x, y;
     Input::GetTouchMenu(x, y);
@@ -195,7 +196,7 @@ void Ops::Update(int dt)
         if (!Menu::m_Visible && (s_Wait -= dt) <= 0)
         {
             SetStage(Stage::Call);
-            Radio("call");
+            Radio(AgentProfile::m_SuccessfulProtections == 0 ? "intro" : "call");
             Log::Info("Dispatch: assignment offered");
         }
         return;
@@ -211,16 +212,21 @@ void Ops::Update(int dt)
         if (s_Distance < 5.0f && fabsf(pos.z - POST_Z) < 6.0f)
         {
             s_Stage = Stage::Holding;
-            s_Hold = 30000;
+            s_Hold = 90000;
             s_Away = 0;
-            Menu::ShowNotification("Dispatch: Hold your post.", 3000);
-            Radio("onpost");
+            ClearPost(); // the marker goes; walk the area freely
+            Menu::ShowNotification("Dispatch: Secure the area.", 3000);
+            Radio("onsite");
         }
     }
-    else if (s_Distance > 25.0f)
+    else if (s_Distance > PERIMETER)
     {
-        if (!s_Away) Radio("return");
-        if ((s_Away += dt) > 10000) Fail("You left your post.");
+        if (!s_Away)
+        {
+            Menu::ShowNotification("Dispatch: Return to the perimeter!", 4000);
+            Radio("perimeter");
+        }
+        if ((s_Away += dt) > 15000) Fail("You left the area.");
     }
     else
     {
@@ -230,6 +236,8 @@ void Ops::Update(int dt)
 }
 
 bool Ops::IsTouching() { return s_Pressing; }
+bool Ops::WindowOpen() { return DialogOpen() && !Menu::m_Visible; }
+bool Ops::OnSite() { return HasAssignment() || s_Stage == Stage::Report; }
 
 bool Ops::HasAssignment() { return s_Stage == Stage::Confirm || s_Stage == Stage::EnRoute || s_Stage == Stage::Holding; }
 
@@ -237,7 +245,7 @@ const char* Ops::Objective() { return "Guard Pershing Square"; }
 
 std::string Ops::Status()
 {
-    if (s_Stage == Stage::Holding) return s_Away ? "Return to post!" : "Holding " + std::to_string(s_Hold / 1000 + 1) + "s";
+    if (s_Stage == Stage::Holding) return s_Away ? "Get back to the area!" : "Patrol " + std::to_string(s_Hold / 1000 + 1) + "s";
     if (s_Stage == Stage::EnRoute) return "En route " + std::to_string((int)s_Distance) + " m";
     return "Accepted";
 }
@@ -254,7 +262,7 @@ void Ops::Draw()
     Layout(win, left, right);
     mv->SetDrawWithFixedScale(true);
 
-    if (!WindowOpen())
+    if (!DialogOpen())
     {
         const std::string text = std::string("~y~") + Objective() + "  ~w~" + Status();
         mv->DrawRect(CVector2D(win.x + 40, win.y + 140), CVector2D(win.w - 80, 34), navy);
@@ -274,8 +282,9 @@ void Ops::Draw()
     const char* b;
     if (s_Stage == Stage::Call)
     {
-        line1 = "~w~Agent, report for duty.";
-        line2 = "~w~Guard post at Pershing Square.";
+        const bool first = AgentProfile::m_SuccessfulProtections == 0;
+        line1 = first ? "~w~Your first assignment, Agent." : "~w~Agent, report for duty.";
+        line2 = "~w~Secure Pershing Square.";
         a = "~w~ACCEPT"; b = "~w~DECLINE";
     }
     else
