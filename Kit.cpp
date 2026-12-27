@@ -19,12 +19,13 @@ struct KitDef
 #define DRESS_SHOE { "shoedressblk", "shoe" }
 #define BOOTS      { "timberhike", "bask1" }
 
-// The uniform textures replace CJ's suit colours in player.img
+// The uniform textures replace CJ's suit colours. The modded player.img also rebuilds
+// two unused torso models: "hawaii" = tucked shirt with belt, "vest" = the same plus armour
 static const KitDef KITS[8] = {
     { "Black suit and tie",  "Silenced pistol",       { "suit1blk", "suit1" },    BLACK_TR, DRESS_SHOE,   0, { {23, 347, 120}, {0, 0, 0} } },
-    { "White shirt and tie", "Silenced pistol",       { "suit1yellow", "suit1" }, BLACK_TR, DRESS_SHOE,  50, { {23, 347, 150}, {0, 0, 0} } },
-    { "Shirt and vest",      "Silenced pistol + MP5", { "suit1gang", "suit1" },   BLACK_TR, BOOTS,      100, { {23, 347, 150}, {29, 353, 240} } },
-    { "Counter Assault",     "Desert Eagle + M4",     { "suit1red", "suit1" },    BLACK_TR, BOOTS,      100, { {24, 348, 56}, {31, 356, 300} } },
+    { "White shirt and tie", "Silenced pistol",       { "suit1yellow", "hawaii" }, BLACK_TR, DRESS_SHOE,  50, { {23, 347, 150}, {0, 0, 0} } },
+    { "Shirt and vest",      "Silenced pistol + MP5", { "suit1gang", "vest" },   BLACK_TR, BOOTS,      100, { {23, 347, 150}, {29, 353, 240} } },
+    { "Counter Assault",     "Desert Eagle + M4",     { "suit1red", "vest" },    BLACK_TR, BOOTS,      100, { {24, 348, 56}, {31, 356, 300} } },
     { "Service jacket",      "Desert Eagle + MP5",    { "suit1blue", "suit1" },   BLACK_TR, DRESS_SHOE, 100, { {24, 348, 63}, {29, 353, 240} } },
     { "Black overcoat",      "Desert Eagle + M4",     { "suit1grey", "suit1" },   BLACK_TR, DRESS_SHOE, 100, { {24, 348, 70}, {31, 356, 300} } },
     { "Director overcoat",   "Silenced pistol",       { "suit1grey", "suit1" },   BLACK_TR, DRESS_SHOE, 100, { {23, 347, 170}, {0, 0, 0} } },
