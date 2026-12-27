@@ -16,6 +16,7 @@ static DEFOPCODE(0164, DISABLE_MARKER, i);
 static DEFOPCODE(0A51, IS_WIDGET_PRESSED, i);
 
 // CJ clothes
+static DEFOPCODE(00DF, IS_CHAR_IN_ANY_CAR, i);
 static DEFOPCODE(087B, GIVE_PLAYER_CLOTHES_BY_NAME, issi);
 static DEFOPCODE(0784, GIVE_PLAYER_CLOTHES, iiii);
 static DEFOPCODE(070D, BUILD_PLAYER_MODEL, i);
@@ -211,4 +212,11 @@ void CleoFunctions::WEAR_AGENT_SUIT(int playerId)
                                item.texture, item.model, item.part);
 
     sautils->ScriptCommand(&scm_BUILD_PLAYER_MODEL, playerId);
+}
+
+bool CleoFunctions::IS_PLAYER_IN_ANY_CAR(int playerId)
+{
+    if (!sautils) return false;
+    int actor = GET_PLAYER_ACTOR(playerId);
+    return actor > 0 && sautils->ScriptCommand(&scm_IS_CHAR_IN_ANY_CAR, actor);
 }

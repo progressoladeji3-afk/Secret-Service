@@ -59,7 +59,6 @@ struct HitBtn
 static std::vector<HitBtn> g_Hits;
 static bool g_Pressing = false;
 static float g_PressX = 0, g_PressY = 0;
-static int g_ExtraTexDelay = 1500;
 static bool g_ExtraTried = false;
 static int g_MainPage = 0;
 
@@ -673,7 +672,6 @@ static void DrawAgentCmds()
 void CustomUI::Init()
 {
     g_ExtraTried = false;
-    g_ExtraTexDelay = 1500;
     g_AgentOk = false;
     g_MissionOk = false;
     g_RecruitOk = false;
@@ -739,13 +737,6 @@ void CustomUI::Update(int dt)
         g_Pressing = false;
         g_PanelDragging = false;
         return;
-    }
-
-    if (!g_ExtraTried)
-    {
-        g_ExtraTexDelay -= dt;
-        if (g_ExtraTexDelay <= 0)
-            TryLoadExtraTextures();
     }
 
     float tx, ty;

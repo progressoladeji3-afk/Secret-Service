@@ -16,8 +16,6 @@ bool Mod::m_IsAgent = false;
 bool Mod::m_DevMode = false;
 bool Mod::m_HasCleoInitialized = false;
 
-// FBI Rancher model ID (GTA SA)
-
 void Mod::Init()
 {
     Log::Info("Mod::Init()");
@@ -49,7 +47,6 @@ void Mod::CleoInit()
     Log::Info("Mod::CleoInit() complete");
 }
 
-// Simple scan placeholder — full vehicle-pool iteration can be added later
 static bool s_SuitPending = false;
 
 void Mod::WearSuit()
@@ -76,8 +73,14 @@ void Mod::Update(int dt)
 
     if (!m_HasCleoInitialized) return;
 
-    if (s_SuitPending && CleoFunctions::PLAYER_DEFINED(0))
+    // Rebuilding CJ's model is only done with the menu closed, on foot, after a short pause
+    static int s_SuitWait = 0;
+    if (!s_SuitPending || Menu::m_Visible || !CleoFunctions::PLAYER_DEFINED(0) ||
+        CleoFunctions::IS_PLAYER_IN_ANY_CAR(0))
+        s_SuitWait = 0;
+    else if ((s_SuitWait += dt) > 1000)
     {
+        s_SuitWait = 0;
         s_SuitPending = false;
         CleoFunctions::WEAR_AGENT_SUIT(0);
         Log::Info("Agent suit applied");
@@ -90,7 +93,6 @@ void Mod::Update(int dt)
     if (Menu::m_Visible)
         return;
 
-    // Update proximity tick for FBI Rancher / HQ
     bool openMenu = false;
 
     // Primary: tap the floating Secret Service logo (only after unlocked)

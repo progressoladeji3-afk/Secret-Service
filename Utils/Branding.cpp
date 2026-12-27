@@ -166,6 +166,8 @@ void Branding::Update(int dt)
         if (g_LogoLoadDelayMs <= 0)
             TryLoadLogo();
     }
+    else
+        CustomUI::TryLoadExtraTextures(); // runs once
 
     if (!Mod::m_HasCleoInitialized) return;
     if (IsGamePaused()) return;
