@@ -4,6 +4,8 @@ include $(CLEAR_VARS)
 LOCAL_MODULE     := SecretService
 LOCAL_SRC_FILES  := main.cpp \
                     Mod.cpp \
+                    Kit.cpp \
+                    Ops.cpp \
                     AgentProfile.cpp \
                     SecretServiceHQ.cpp \
                     Menu/Menu.cpp \

@@ -1,4 +1,6 @@
 #include "Mod.h"
+#include "Kit.h"
+#include "Ops.h"
 
 #include "Utils/Log.h"
 #include "Utils/Input.h"
@@ -48,10 +50,21 @@ void Mod::CleoInit()
 }
 
 static bool s_SuitPending = false;
+static int s_PreviewKit = -1; // -1 = the player's own rank
 
 void Mod::WearSuit()
 {
+    s_PreviewKit = -1;
     s_SuitPending = true;
+}
+
+void Mod::PreviewNextKit()
+{
+    static int last = 0;
+    last = (last + 1) % 8;
+    s_PreviewKit = last;
+    s_SuitPending = true;
+    Menu::ShowNotification(std::string("Preview: ") + Kit::Name(last) + " - " + Kit::Guns(last), 5000);
 }
 
 void Mod::Update(int dt)
@@ -61,7 +74,7 @@ void Mod::Update(int dt)
     m_TimePassed += dt;
 
     // While the menu or floating logo is being touched, the game ignores those swipes
-    Input::SetGameTouchBlocked(Menu::m_Visible || Branding::IsHoldingLogo());
+    Input::SetGameTouchBlocked(Menu::m_Visible || Branding::IsHoldingLogo() || Ops::IsTouching());
 
     if (!m_HasCleoInitialized && CleoFunctions::PLAYER_DEFINED(0))
     {
@@ -76,6 +89,9 @@ void Mod::Update(int dt)
 
     if (!m_HasCleoInitialized) return;
 
+    Ops::Update(dt);
+    Kit::Update();
+
     // Rebuilding CJ's model is only done with the menu closed, on foot, after a short pause
     static int s_SuitWait = 0;
     if (!s_SuitPending || Menu::m_Visible || !CleoFunctions::PLAYER_DEFINED(0) ||
@@ -85,8 +101,7 @@ void Mod::Update(int dt)
     {
         s_SuitWait = 0;
         s_SuitPending = false;
-        CleoFunctions::WEAR_AGENT_SUIT(0);
-        Log::Info("Agent suit applied");
+        Kit::Wear(s_PreviewKit >= 0 ? s_PreviewKit : static_cast<int>(AgentProfile::m_Rank));
     }
 
     // While recruitment window is open, don't open main menu

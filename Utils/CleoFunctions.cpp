@@ -21,6 +21,10 @@ static DEFOPCODE(087B, GIVE_PLAYER_CLOTHES_BY_NAME, issi);
 static DEFOPCODE(0784, GIVE_PLAYER_CLOTHES, iiii);
 static DEFOPCODE(070D, BUILD_PLAYER_MODEL, i);
 
+static DEFOPCODE(01B2, GIVE_WEAPON_TO_CHAR, iii);
+static DEFOPCODE(035F, ADD_ARMOUR_TO_CHAR, ii);
+static DEFOPCODE(018C, ADD_ONE_OFF_SOUND, fffi);
+
 // Models / objects
 static DEFOPCODE(0247, REQUEST_MODEL, i);
 static DEFOPCODE(0248, HAS_MODEL_LOADED, i);
@@ -192,8 +196,10 @@ void CleoFunctions::DESTROY_PICKUP(int pickupHandle)
     sautils->ScriptCommand(&scm_DESTROY_PICKUP, pickupHandle);
 }
 
-// Black suit, black trousers, dress shoes and black shades
-void CleoFunctions::WEAR_AGENT_SUIT(int playerId)
+// Uniform for the rank, always with black shades
+void CleoFunctions::WEAR_OUTFIT(int playerId, const char* torsoTex, const char* torsoModel,
+                                const char* legsTex, const char* legsModel,
+                                const char* shoeTex, const char* shoeModel)
 {
     if (!sautils) return;
     // Take off the necklace (13) and any hat or mask (16)
@@ -201,10 +207,10 @@ void CleoFunctions::WEAR_AGENT_SUIT(int playerId)
     sautils->ScriptCommand(&scm_GIVE_PLAYER_CLOTHES, playerId, 0, 0, 16);
 
     struct Item { const char* texture; const char* model; int part; };
-    static const Item items[] = {
-        { "suit1blk",      "suit1",     0 },
-        { "suit1trblk",    "suit1tr",   2 },
-        { "shoedressblk",  "shoe",      3 },
+    const Item items[] = {
+        { torsoTex,        torsoModel,  0 },
+        { legsTex,         legsModel,   2 },
+        { shoeTex,         shoeModel,   3 },
         { "glasses03dark", "glasses03", 15 },
     };
     for (const Item& item : items)
@@ -212,6 +218,25 @@ void CleoFunctions::WEAR_AGENT_SUIT(int playerId)
                                item.texture, item.model, item.part);
 
     sautils->ScriptCommand(&scm_BUILD_PLAYER_MODEL, playerId);
+}
+
+void CleoFunctions::ADD_PLAYER_ARMOUR(int playerId, int amount)
+{
+    if (!sautils) return;
+    int actor = GET_PLAYER_ACTOR(playerId);
+    if (actor > 0) sautils->ScriptCommand(&scm_ADD_ARMOUR_TO_CHAR, actor, amount);
+}
+
+void CleoFunctions::GIVE_PLAYER_WEAPON(int playerId, int weapon, int ammo)
+{
+    if (!sautils) return;
+    int actor = GET_PLAYER_ACTOR(playerId);
+    if (actor > 0) sautils->ScriptCommand(&scm_GIVE_WEAPON_TO_CHAR, actor, weapon, ammo);
+}
+
+void CleoFunctions::PLAY_SOUND(int soundId)
+{
+    if (sautils) sautils->ScriptCommand(&scm_ADD_ONE_OFF_SOUND, 0.0f, 0.0f, 0.0f, soundId);
 }
 
 bool CleoFunctions::IS_PLAYER_IN_ANY_CAR(int playerId)

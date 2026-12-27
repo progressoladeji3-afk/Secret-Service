@@ -2,6 +2,7 @@
 #include "../Utils/EmbeddedImages.h"
 #include "Menu.h"
 #include "../Mod.h"
+#include "../Ops.h"
 #include "../AgentProfile.h"
 #include "../SecretServiceHQ.h"
 #include "../Utils/Log.h"
@@ -574,13 +575,18 @@ static void DrawAssignment()
         DrawTextLine(g_PX + 16, ty, "~w~No active operation.", COL_WHITE);
         DrawTextLine(g_PX + 16, ty + 26, "~y~Go ON DUTY first.", COL_GOLD);
     }
+    else if (!Ops::HasAssignment())
+    {
+        DrawTextLine(g_PX + 16, ty, "~w~No active operation.", COL_WHITE);
+        DrawTextLine(g_PX + 16, ty + 26, "~y~Wait for the dispatch call.", COL_GOLD);
+    }
     else
     {
         const float fw = g_PW - 32;
-        DrawField(g_PX + 16, ty, 140, "Operation:", "City Hall Watch", COL_WHITE, fw);
-        DrawField(g_PX + 16, ty + 30, 140, "Location:", "LS City Hall", COL_WHITE, fw);
-        DrawField(g_PX + 16, ty + 60, 140, "Objective:", "Protect City Hall", COL_WHITE, fw);
-        DrawField(g_PX + 16, ty + 90, 140, "Status:", "In Progress", COL_GREEN, fw);
+        DrawField(g_PX + 16, ty, 140, "Operation:", "Square Watch", COL_WHITE, fw);
+        DrawField(g_PX + 16, ty + 30, 140, "Location:", "Pershing Square", COL_WHITE, fw);
+        DrawField(g_PX + 16, ty + 60, 140, "Objective:", Ops::Objective(), COL_WHITE, fw);
+        DrawField(g_PX + 16, ty + 90, 140, "Status:", Ops::Status(), COL_GREEN, fw);
     }
 
     DrawButton(g_PX + 14, g_PY + g_PH - 58, 100, 36, "~w~BACK", COL_BTN_BLUE, []() { Menu::OpenMain(); });
@@ -626,9 +632,9 @@ static void DrawDept()
     {
         DrawMenuItem(y, false, "~w~Security Briefings", "~y~Latest security updates",
                      false, "", []() { Menu::ShowNotification("Briefings — soon"); }, 54.0f, 6.0f, Icon::Document);
-        DrawMenuItem(y, true, "~w~Training Programs", "~y~Improve your skills",
-                     false, "", []() { Menu::ShowNotification("Training — soon"); }, 54.0f, 6.0f, Icon::Target);
-        DrawMenuItem(y, false, "~w~Equipment Access", "~y~Wear your agent suit",
+        DrawMenuItem(y, true, "~w~Training Programs", "~y~Preview next rank kit (test)",
+                     false, "", []() { Mod::PreviewNextKit(); Menu::Close(); }, 54.0f, 6.0f, Icon::Target);
+        DrawMenuItem(y, false, "~w~Equipment Access", "~y~Wear your rank uniform and guns",
                      false, "", []() { Mod::WearSuit(); Menu::Close(); }, 54.0f, 6.0f, Icon::Gear);
         DrawMenuItem(y, true, "~w~Special Transport", "~y~Official transport",
                      false, "", []() { Menu::ShowNotification("Transport — soon"); }, 54.0f, 6.0f, Icon::Car);

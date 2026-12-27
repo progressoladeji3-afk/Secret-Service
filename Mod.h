@@ -16,6 +16,7 @@ public:
 
     static void ToggleDuty(bool onDuty);
     static void JoinAgency();
-    static void WearSuit();          // dresses CJ on the next game update
+    static void WearSuit();
+    static void PreviewNextKit(); // testing: see each rank's uniform and guns          // dresses CJ on the next game update
     static void ShowCredits();
 };
