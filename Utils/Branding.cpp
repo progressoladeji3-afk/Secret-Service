@@ -156,6 +156,11 @@ void Branding::Init()
     });
 }
 
+bool Branding::IsHoldingLogo()
+{
+    return g_PressOnLogo;
+}
+
 void Branding::Update(int dt)
 {
     if (!menuVSL) return;

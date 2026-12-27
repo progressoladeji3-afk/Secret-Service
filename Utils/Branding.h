@@ -17,6 +17,7 @@ public:
     static void DrawFloatingLogo();
     static void TryLoadLogo();
 
+    static bool IsHoldingLogo(); // a finger is on the floating logo
     static bool WasLogoTapped();
     static void UnlockFloatingLogo();
     static bool IsFloatingUnlocked();

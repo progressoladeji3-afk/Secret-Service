@@ -19,6 +19,10 @@ public:
     static void EndScaleProbe(float unitsW, float unitsH);
     static void GetScaleInfo(float& sx, float& sy, bool& measured);
 
+    // Stops the game from using swipes for the camera or walking while the menu is in use.
+    static void InstallGameTouchBlock(void* lookTouched, void* lookHeld, void* moveTouched);
+    static void SetGameTouchBlocked(bool blocked);
+
     // Internal state
     static bool m_TouchDown;
     static bool m_PrevTouchDown;

@@ -173,6 +173,11 @@ extern "C" void OnModLoad()
 
     Input::InstallScaleProbe((void*)aml->GetSym(hGTASA, "_ZN9CSprite2d8DrawRectERK5CRectRK5CRGBA"));
 
+    Input::InstallGameTouchBlock(
+        (void*)aml->GetSym(hGTASA, "_ZN17CWidgetRegionLook9IsTouchedEP9CVector2D"),
+        (void*)aml->GetSym(hGTASA, "_ZN17CWidgetRegionLook10IsHeldDownEv"),
+        (void*)aml->GetSym(hGTASA, "_ZN17CWidgetRegionMove9IsTouchedEP9CVector2D"));
+
     Draw::Init(); // optional rects only; MenuVSL handles real UI
 
     HOOKPLT(UpdateGameLogic, gameAddr + 0x66FE58);

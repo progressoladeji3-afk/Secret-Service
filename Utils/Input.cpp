@@ -192,3 +192,42 @@ void Input::GetScaleInfo(float& sx, float& sy, bool& measured)
     if (measured) { sx = s_MeasuredX; sy = s_MeasuredY; }
     else GetMenuScale(sx, sy);
 }
+
+static bool s_BlockGameTouch = false;
+
+static bool (*s_LookTouchedOrig)(void* self, CVector2D* out) = nullptr;
+static bool LookTouchedHook(void* self, CVector2D* out)
+{
+    if (!s_BlockGameTouch) return s_LookTouchedOrig(self, out);
+    if (out) out->x = out->y = 0.0f;
+    return false;
+}
+
+static bool (*s_LookHeldOrig)(void* self) = nullptr;
+static bool LookHeldHook(void* self)
+{
+    return !s_BlockGameTouch && s_LookHeldOrig(self);
+}
+
+static bool (*s_MoveTouchedOrig)(void* self, CVector2D* out) = nullptr;
+static bool MoveTouchedHook(void* self, CVector2D* out)
+{
+    if (!s_BlockGameTouch) return s_MoveTouchedOrig(self, out);
+    if (out) out->x = out->y = 0.0f;
+    return false;
+}
+
+void Input::InstallGameTouchBlock(void* lookTouched, void* lookHeld, void* moveTouched)
+{
+    if (lookTouched) aml->Hook(lookTouched, (void*)&LookTouchedHook, (void**)&s_LookTouchedOrig);
+    else Log::Error("Camera block: look region not found");
+    if (lookHeld) aml->Hook(lookHeld, (void*)&LookHeldHook, (void**)&s_LookHeldOrig);
+    if (moveTouched) aml->Hook(moveTouched, (void*)&MoveTouchedHook, (void**)&s_MoveTouchedOrig);
+    else Log::Error("Camera block: move region not found");
+    Log::Info("Camera block installed");
+}
+
+void Input::SetGameTouchBlocked(bool blocked)
+{
+    s_BlockGameTouch = blocked;
+}

@@ -60,6 +60,9 @@ void Mod::Update(int dt)
 
     m_TimePassed += dt;
 
+    // While the menu or floating logo is being touched, the game ignores those swipes
+    Input::SetGameTouchBlocked(Menu::m_Visible || Branding::IsHoldingLogo());
+
     if (!m_HasCleoInitialized && CleoFunctions::PLAYER_DEFINED(0))
     {
         m_HasCleoInitialized = true;
