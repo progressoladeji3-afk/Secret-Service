@@ -31,6 +31,22 @@ public:
     static bool CHAR_EXISTS(int handle);
     static void SET_CHAR_HEADING(int handle, float heading);
     static float GROUND_Z(float x, float y, float z);
+    static bool CHAR_ALIVE(int handle);
+    static void SET_CHAR_STAY(int handle, bool stay);
+    static void WALK_TO(int handle, float x, float y, float z);
+    static void FACE_CHAR(int handle, int other);
+    static void PLAY_ANIM(int handle, const char* anim, int ms);       // whole body
+    static void PLAY_UPPER_ANIM(int handle, const char* anim, int ms); // arms only; can still move
+    static int CREATE_PARKED_CAR(int model, float x, float y, float z, float heading);
+    static bool CAR_EXISTS(int handle);
+    static void RELEASE_CAR(int handle);
+    static bool OBJECT_EXISTS(int handle);
+    static float GET_PLAYER_HEADING(int playerId);
+    static void DELETE_CAR(int handle);
+    static void RELEASE_CHAR(int handle);
+    static int CIVILIAN_NEAR(float x, float y, float z, float radius); // 0 if none
+    static int BLIP_FOR_CHAR(int handle);
+    static void SET_PED_DENSITY(float multiplier);
     static bool IS_PLAYER_IN_ANY_CAR(int playerId);
     static float DISTANCE_BETWEEN_POINTS(float x1, float y1, float z1, float x2, float y2, float z2);
     static void SHOW_TEXT_BOX(const char* gxt);

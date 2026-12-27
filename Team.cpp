@@ -12,32 +12,37 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <string>
 
 extern bool* userPaused;
 extern bool* codePaused;
 extern int (*ScreenGetWidth)();
 extern int (*ScreenGetHeight)();
 
-struct Member { int model; float dx, dy, heading; bool receptionist; int handle; };
+struct Member
+{
+    int model; float dx, dy, heading; bool receptionist;
+    int handle; int busy; // ms until free to do something else
+};
 struct Site { float x, y, z; Member* members; int count; bool spawned; };
 
 // Ped models: 165/166 agents in black suits, 163/164 dark security suits,
 // 285 tactical team, 150 business woman (receptionist)
 static Member HQ_MEMBERS[] = {
-    { 150,  0.0f,  3.2f, 180.0f, true,  0 },
-    { 166, -5.0f,  1.5f, 250.0f, false, 0 },
-    { 165,  5.0f,  2.0f, 110.0f, false, 0 },
-    { 163, -7.0f, -3.0f, 300.0f, false, 0 },
-    { 164,  6.5f, -3.5f,  60.0f, false, 0 },
-    { 166,  2.5f, -6.0f,   0.0f, false, 0 },
+    { 150,  0.0f,  3.2f, 180.0f, true  },
+    { 166, -5.0f,  1.5f, 250.0f, false },
+    { 165,  5.0f,  2.0f, 110.0f, false },
+    { 163, -7.0f, -3.0f, 300.0f, false },
+    { 164,  6.5f, -3.5f,  60.0f, false },
+    { 166,  2.5f, -6.0f,   0.0f, false },
 };
 static Member SQUARE_MEMBERS[] = {
-    { 166,  -8.0f,   4.0f,  90.0f, false, 0 },
-    { 165,   9.0f,   3.0f, 270.0f, false, 0 },
-    { 163,  -4.0f, -11.0f,   0.0f, false, 0 },
-    { 164,   6.0f,  12.0f, 180.0f, false, 0 },
-    { 166, -15.0f,  -6.0f, 320.0f, false, 0 },
-    { 285,  16.0f,  -8.0f,  45.0f, false, 0 },
+    { 166,  -8.0f,   4.0f,  90.0f, false },
+    { 165,   9.0f,   3.0f, 270.0f, false },
+    { 163,  -4.0f, -11.0f,   0.0f, false },
+    { 164,   6.0f,  12.0f, 180.0f, false },
+    { 166, -15.0f,  -6.0f, 320.0f, false },
+    { 285,  16.0f,  -8.0f,  45.0f, false },
 };
 static Site s_HQ = { 1481.0f, -1771.0f, 18.8f, HQ_MEMBERS, 6, false };
 static Site s_Square = { 1479.0f, -1673.0f, 13.1f, SQUARE_MEMBERS, 6, false };
@@ -50,24 +55,38 @@ static const char* CHAT[5][2] = {
     { "Agent: HQ coffee is still terrible.",   "You: I'll bring my own." },
 };
 
-static int s_Near = 0;        // handle of the agent close enough to talk to
-static int s_TalkTime = 0;    // subtitles on screen
+static int s_Near = 0;          // agent close enough to talk to
+static int s_TalkTime = 0;      // subtitles on screen
 static int s_Line = 0;
-static bool s_Pressing = false;
+static int s_Think = 0;         // until an agent picks something new to do
+static int s_GreetWait = 20000; // until someone comes over to CJ
+static int s_AmbientWait = 9000;
+static int s_Greeter = 0, s_GreetTime = 0;
+static int s_Pressing = 0;      // 1 TALK, 2 RADIO
+static int s_CrowdWait = 0;     // until the next look for bystanders
+static int s_MoveSay = 0;       // so the warnings do not pile up
+static bool s_Cleared = false;  // street crowd is thinned
 
 static bool Paused() { return (userPaused && *userPaused) || (codePaused && *codePaused); }
+static int Rand(int from, int to) { return from + rand() % (to - from + 1); }
 
-static void Button(float& x, float& y, float& w, float& h)
+static float Distance(float ax, float ay, float bx, float by)
+{
+    return sqrtf((ax - bx) * (ax - bx) + (ay - by) * (ay - by));
+}
+
+struct Box { float x, y, w, h; };
+static void Layout(Box& talk, Box& radio)
 {
     float sx, sy;
     bool measured;
     Input::GetScaleInfo(sx, sy, measured);
     const float sw = ScreenGetWidth ? ScreenGetWidth() / sx : 1080.0f;
     const float sh = ScreenGetHeight ? ScreenGetHeight() / sy : 580.0f;
-    w = 170.0f; h = 46.0f;
-    x = sw * 0.5f - w * 0.5f;
-    y = sh * 0.66f;
+    talk = { sw * 0.5f - 85.0f, sh * 0.66f, 170.0f, 46.0f };
+    radio = { sw * 0.5f - 62.0f, sh * 0.10f, 124.0f, 40.0f };
 }
+static bool In(const Box& b, float x, float y) { return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; }
 
 static void Despawn(Site& s)
 {
@@ -77,6 +96,7 @@ static void Despawn(Site& s)
         if (m.handle && CleoFunctions::CHAR_EXISTS(m.handle)) CleoFunctions::DELETE_CHAR(m.handle);
         m.handle = 0;
     }
+    s_Greeter = 0;
     s.spawned = false;
 }
 
@@ -95,6 +115,8 @@ static void Spawn(Site& s, bool agents)
         float z = CleoFunctions::GROUND_Z(x, y, s.z + 2.0f);
         if (fabsf(z - s.z) > 4.0f) z = s.z;
         m.handle = CleoFunctions::CREATE_CHAR(m.receptionist ? 5 : 4, m.model, x, y, z, m.heading);
+        m.busy = Rand(1000, 6000);
+        if (m.handle && m.receptionist) CleoFunctions::SET_CHAR_STAY(m.handle, true);
     }
     for (int i = 0; i < s.count; ++i)
         CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(s.members[i].model);
@@ -102,10 +124,120 @@ static void Spawn(Site& s, bool agents)
     Log::Info("Team: agents placed");
 }
 
-static float Distance(const CVector& p, float x, float y)
+static bool Position(const Member& m, float& x, float& y, float& z)
 {
-    const float dx = p.x - x, dy = p.y - y;
-    return sqrtf(dx * dx + dy * dy);
+    if (!m.handle || !CleoFunctions::CHAR_ALIVE(m.handle)) return false;
+    CleoFunctions::GET_CHAR_COORDINATES(m.handle, &x, &y, &z);
+    return true;
+}
+
+// Each free agent strolls near their post, or walks over to a colleague for a chat
+static void Behave(Site& s, int dt, const CVector& player)
+{
+    for (int i = 0; i < s.count; ++i)
+        if (s.members[i].busy > 0) s.members[i].busy -= dt;
+
+    if (s_Think > 0) return;
+
+    Member& m = s.members[Rand(0, s.count - 1)];
+    float x, y, z;
+    if (m.receptionist || m.busy > 0 || m.handle == s_Greeter || !Position(m, x, y, z)) return;
+    s_Think = 900;
+
+    Member& other = s.members[Rand(0, s.count - 1)];
+    float ox, oy, oz;
+    const bool chat = &other != &m && !other.receptionist && other.busy <= 0 &&
+                      other.handle != s_Greeter && Position(other, ox, oy, oz) &&
+                      Distance(x, y, ox, oy) < 14.0f && rand() % 2 == 0;
+    if (chat)
+    {
+        if (Distance(x, y, ox, oy) > 2.0f)
+        {
+            // walk up first; they talk once they are side by side
+            CleoFunctions::WALK_TO(m.handle, ox + 1.1f, oy, oz);
+            m.busy = 2500;
+            return;
+        }
+        CleoFunctions::FACE_CHAR(m.handle, other.handle);
+        CleoFunctions::FACE_CHAR(other.handle, m.handle);
+        CleoFunctions::PLAY_ANIM(m.handle, "IDLE_chat", 6000);
+        CleoFunctions::PLAY_ANIM(other.handle, "IDLE_chat", 6000);
+        m.busy = other.busy = 7000;
+        if (!Audio::Busy() && !Ops::WindowOpen() && Distance(player.x, player.y, x, y) < 18.0f)
+        {
+            const std::string n = std::to_string(Rand(1, 5));
+            Audio::Say("banter" + n, m.handle);
+            Audio::Say("answer" + n, other.handle);
+        }
+        return;
+    }
+
+    // stroll to a point near the agent's own post
+    const float tx = s.x + m.dx + Rand(-30, 30) * 0.1f;
+    const float ty = s.y + m.dy + Rand(-30, 30) * 0.1f;
+    CleoFunctions::WALK_TO(m.handle, tx, ty, z);
+    m.busy = Rand(5000, 11000);
+}
+
+// Bystanders who come too close are told to leave by CJ or the closest agent
+static void ClearCrowd(Site& s, int dt, const CVector& player)
+{
+    if (s_MoveSay > 0) s_MoveSay -= dt;
+    if ((s_CrowdWait -= dt) > 0) return;
+    s_CrowdWait = 1200;
+
+    for (int i = -1; i < s.count; ++i) // -1 is CJ
+    {
+        float x = player.x, y = player.y, z = player.z;
+        if (i >= 0 && (s.members[i].receptionist || !Position(s.members[i], x, y, z))) continue;
+        const int ped = CleoFunctions::CIVILIAN_NEAR(x, y, z, 6.0f);
+        if (!ped || ped == Ops::Intruder()) continue;
+
+        float px = 0, py = 0, pz = 0;
+        CleoFunctions::GET_CHAR_COORDINATES(ped, &px, &py, &pz);
+        float dx = px - s.x, dy = py - s.y;
+        const float len = sqrtf(dx * dx + dy * dy);
+        if (len < 0.5f) { dx = 1.0f; dy = 0.0f; } else { dx /= len; dy /= len; }
+        CleoFunctions::WALK_TO(ped, px + dx * 18.0f, py + dy * 18.0f, pz);
+        CleoFunctions::RELEASE_CHAR(ped);
+
+        if (s_MoveSay <= 0 && !Audio::Busy() && !Ops::WindowOpen())
+        {
+            const std::string n = std::to_string(Rand(1, 3));
+            if (i < 0) Audio::Say("cjmove" + n, Audio::PLAYER);
+            else
+            {
+                Member& m = s.members[i];
+                CleoFunctions::FACE_CHAR(m.handle, ped);
+                m.busy = 4000;
+                Audio::Say("move" + n, m.handle);
+            }
+            s_MoveSay = 7000;
+        }
+        return;
+    }
+}
+
+static void Subtitle(int line)
+{
+    s_Line = line;
+    s_TalkTime = 8000;
+    const std::string n = std::to_string(line + 1);
+    Audio::Say("chat" + n, s_Near ? s_Near : s_Greeter);
+    Audio::Say("reply" + n, Audio::PLAYER);
+}
+
+void Team::Welcome(bool agent)
+{
+    int speaker = Audio::RADIO;
+    float x, y, z;
+    if (Position(HQ_MEMBERS[0], x, y, z))
+    {
+        speaker = HQ_MEMBERS[0].handle;
+        const CVector p = CleoFunctions::GET_PLAYER_POSITION();
+        CleoFunctions::SET_CHAR_HEADING(speaker, atan2f(-(p.x - x), p.y - y) * 57.2958f);
+    }
+    Audio::Say(agent ? "welcome" : "visitor", speaker);
 }
 
 void Team::Update(int dt)
@@ -116,83 +248,145 @@ void Team::Update(int dt)
 
     // Headquarters is always staffed; agents only appear there once you have joined
     static bool hqHasAgents = false;
-    const float hq = Distance(player, s_HQ.x, s_HQ.y);
+    const float hq = Distance(player.x, player.y, s_HQ.x, s_HQ.y);
     if (s_HQ.spawned && (hq > 90.0f || hqHasAgents != Mod::m_IsAgent)) Despawn(s_HQ);
     if (!s_HQ.spawned && hq < 60.0f) { hqHasAgents = Mod::m_IsAgent; Spawn(s_HQ, Mod::m_IsAgent); }
 
     // The job site is staffed while you have the assignment
-    const float sq = Distance(player, s_Square.x, s_Square.y);
+    const float sq = Distance(player.x, player.y, s_Square.x, s_Square.y);
     if (s_Square.spawned && (sq > 90.0f || (!Ops::OnSite() && sq > 45.0f))) Despawn(s_Square);
     if (!s_Square.spawned && Ops::OnSite() && sq < 80.0f) Spawn(s_Square, true);
 
-    // Who is close enough to talk to
-    s_Near = 0;
-    Site* sites[2] = { &s_HQ, &s_Square };
-    if (Mod::m_IsAgent && !Menu::m_Visible && !CleoFunctions::IS_PLAYER_IN_ANY_CAR(0))
-        for (Site* s : sites)
-            for (int i = 0; i < s->count && s->spawned && !s_Near; ++i)
-            {
-                const Member& m = s->members[i];
-                if (m.receptionist || !m.handle || !CleoFunctions::CHAR_EXISTS(m.handle)) continue;
-                float x = 0, y = 0, z = 0;
-                CleoFunctions::GET_CHAR_COORDINATES(m.handle, &x, &y, &z);
-                if (Distance(player, x, y) < 2.5f && fabsf(player.z - z) < 2.0f)
-                {
-                    s_Near = m.handle;
-                }
-            }
+    Site* site = s_HQ.spawned && hq < 40.0f ? &s_HQ : (s_Square.spawned && sq < 60.0f ? &s_Square : nullptr);
 
+    if (s_Think > 0) s_Think -= dt;
     if (s_TalkTime > 0) s_TalkTime -= dt;
+    if (site) Behave(*site, dt, player);
+    if (site && Mod::m_IsAgent && !CleoFunctions::IS_PLAYER_IN_ANY_CAR(0)) ClearCrowd(*site, dt, player);
 
-    if (!s_Near || s_TalkTime > 0 || Ops::WindowOpen()) { s_Pressing = false; return; }
+    // Fewer people walk the streets around an active job
+    const bool secure = Ops::OnSite() && sq < 80.0f;
+    if (secure != s_Cleared)
+    {
+        CleoFunctions::SET_PED_DENSITY(secure ? 0.4f : 1.0f);
+        s_Cleared = secure;
+    }
 
-    float tx, ty, x, y, w, h;
+    const bool onFoot = !CleoFunctions::IS_PLAYER_IN_ANY_CAR(0);
+    const bool quiet = !Audio::Busy() && !Ops::WindowOpen() && !Menu::m_Visible;
+
+    // Now and then an agent comes over to CJ, or dispatch calls one of them
+    s_Near = 0;
+    if (site && Mod::m_IsAgent)
+    {
+        for (int i = 0; i < site->count; ++i)
+        {
+            Member& m = site->members[i];
+            float x, y, z;
+            if (m.receptionist || !Position(m, x, y, z)) continue;
+            const float d = Distance(player.x, player.y, x, y);
+            if (onFoot && !s_Near && d < 2.5f && fabsf(player.z - z) < 2.0f) s_Near = m.handle;
+
+            if (s_Greeter == m.handle)
+            {
+                s_GreetTime -= dt;
+                if (d < 2.2f && quiet)
+                {
+                    CleoFunctions::SET_CHAR_HEADING(m.handle, atan2f(-(player.x - x), player.y - y) * 57.2958f);
+                    Subtitle(Rand(0, 4));
+                    m.busy = 7000;
+                    s_Greeter = 0;
+                }
+                else if (s_GreetTime <= 0) s_Greeter = 0;
+            }
+        }
+
+        if (s_GreetWait > 0) s_GreetWait -= dt;
+        if (s_AmbientWait > 0) s_AmbientWait -= dt;
+        Member& pick = site->members[Rand(0, site->count - 1)];
+        float x, y, z;
+        if (!pick.receptionist && quiet && Position(pick, x, y, z))
+        {
+            const float d = Distance(player.x, player.y, x, y);
+            if (s_GreetWait <= 0 && onFoot && !s_Greeter && d > 2.5f && d < 12.0f)
+            {
+                s_Greeter = pick.handle;
+                s_GreetTime = 6000;
+                pick.busy = 6000;
+                CleoFunctions::WALK_TO(pick.handle, player.x + (x - player.x) / d * 1.4f,
+                                       player.y + (y - player.y) / d * 1.4f, player.z);
+                s_GreetWait = Rand(35000, 70000);
+            }
+            else if (s_AmbientWait <= 0 && d < 25.0f && pick.busy <= 0)
+            {
+                const std::string n = std::to_string(Rand(1, 2));
+                Audio::Say("radio" + n, pick.handle);
+                Audio::Say("ack" + n, pick.handle);
+                pick.busy = 8000;
+                s_AmbientWait = Rand(20000, 40000);
+            }
+        }
+    }
+
+    // TALK and RADIO buttons
+    Box talk, radio;
+    Layout(talk, radio);
+    float tx, ty;
     Input::GetTouchMenu(tx, ty);
-    Button(x, y, w, h);
-    const bool inside = tx >= x && tx <= x + w && ty >= y && ty <= y + h;
+    const bool canTalk = s_Near && s_TalkTime <= 0 && quiet;
+    const bool canRadio = Mod::m_Enabled && onFoot && quiet;
+
     if (Input::IsTouchDown())
     {
-        if (inside) s_Pressing = true;
+        if (!s_Pressing && canTalk && In(talk, tx, ty)) s_Pressing = 1;
+        if (!s_Pressing && canRadio && In(radio, tx, ty)) s_Pressing = 2;
+        return;
     }
-    else if (s_Pressing)
+    const int pressed = s_Pressing;
+    s_Pressing = 0;
+    if (pressed == 1 && canTalk && In(talk, tx, ty))
     {
-        s_Pressing = false;
-        if (!inside) return;
-
-        float ax = 0, ay = 0, az = 0;
-        CleoFunctions::GET_CHAR_COORDINATES(s_Near, &ax, &ay, &az);
-        CleoFunctions::SET_CHAR_HEADING(s_Near, atan2f(-(player.x - ax), player.y - ay) * 57.2958f);
-
-        s_Line = rand() % 5;
-        s_TalkTime = 7000;
-        const std::string n = std::to_string(s_Line + 1);
-        Audio::Say(("chat" + n).c_str());
-        Audio::Say(("reply" + n).c_str());
+        float x = 0, y = 0, z = 0;
+        CleoFunctions::GET_CHAR_COORDINATES(s_Near, &x, &y, &z);
+        CleoFunctions::SET_CHAR_HEADING(s_Near, atan2f(-(player.x - x), player.y - y) * 57.2958f);
+        for (Site* s : { &s_HQ, &s_Square })
+            for (int i = 0; i < s->count; ++i)
+                if (s->members[i].handle == s_Near) s->members[i].busy = 8000;
+        Subtitle(Rand(0, 4));
+    }
+    else if (pressed == 2 && canRadio && In(radio, tx, ty))
+    {
+        Audio::Say("request", Audio::PLAYER);
+        Audio::Say(Ops::HasAssignment() ? "statusjob" : "statusfree");
     }
 }
 
-bool Team::IsTouching() { return s_Pressing; }
+bool Team::IsTouching() { return s_Pressing != 0; }
 
 void Team::Draw()
 {
     IMenuVSL* mv = reinterpret_cast<IMenuVSL*>(Branding::GetMenuVSL());
     if (!mv || Menu::m_Visible || Paused() || Ops::WindowOpen()) return;
-    if (!s_Near && s_TalkTime <= 0) return;
 
-    float x, y, w, h;
-    Button(x, y, w, h);
-    const CRGBA navy(8, 22, 60, 240), gold(255, 200, 40, 255), white(255, 255, 255, 255);
+    Box talk, radio;
+    Layout(talk, radio);
+    const CRGBA navy(8, 22, 60, 235), gold(255, 200, 40, 255), white(255, 255, 255, 255);
     mv->SetDrawWithFixedScale(true);
+
+    auto button = [&](const Box& b, const char* label) {
+        mv->DrawRect(CVector2D(b.x - 2, b.y - 2), CVector2D(b.w + 4, b.h + 4), gold);
+        mv->DrawRect(CVector2D(b.x, b.y), CVector2D(b.w, b.h), navy);
+        mv->DrawString(label, CVector2D(b.x + b.w * 0.5f, b.y + b.h * 0.24f), white, ALIGN_CENTER);
+    };
+
+    if (Mod::m_Enabled && !Audio::Busy()) button(radio, "~w~RADIO");
 
     if (s_TalkTime > 0)
     {
-        mv->DrawRect(CVector2D(x - 165, y - 24), CVector2D(w + 330, 70), navy);
-        mv->DrawRect(CVector2D(x - 165, y - 24), CVector2D(w + 330, 2), gold);
-        mv->DrawString(CHAT[s_Line][0], CVector2D(x + w * 0.5f, y - 16), white, ALIGN_CENTER);
-        mv->DrawString(std::string("~y~") + CHAT[s_Line][1], CVector2D(x + w * 0.5f, y + 14), gold, ALIGN_CENTER);
-        return;
+        mv->DrawRect(CVector2D(talk.x - 165, talk.y - 24), CVector2D(talk.w + 330, 70), navy);
+        mv->DrawRect(CVector2D(talk.x - 165, talk.y - 24), CVector2D(talk.w + 330, 2), gold);
+        mv->DrawString(CHAT[s_Line][0], CVector2D(talk.x + talk.w * 0.5f, talk.y - 16), white, ALIGN_CENTER);
+        mv->DrawString(std::string("~y~") + CHAT[s_Line][1], CVector2D(talk.x + talk.w * 0.5f, talk.y + 14), gold, ALIGN_CENTER);
     }
-    mv->DrawRect(CVector2D(x - 2, y - 2), CVector2D(w + 4, h + 4), gold);
-    mv->DrawRect(CVector2D(x, y), CVector2D(w, h), navy);
-    mv->DrawString("~w~TALK", CVector2D(x + w * 0.5f, y + 12), white, ALIGN_CENTER);
+    else if (s_Near && !Audio::Busy()) button(talk, "~w~TALK");
 }

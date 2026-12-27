@@ -23,6 +23,7 @@ cleo_ifs_t* cleo = NULL;
 
 #include "isautils.h"
 #include "Utils/Audio.h"
+extern bool (*CalcScreenCoors)(const CVector&, CVector*, float*, float*, bool, bool);
 ISAUtils* sautils = NULL;
 
 struct CVector2D_Touch { float x, y; };
@@ -178,6 +179,8 @@ extern "C" void OnModLoad()
         (void*)aml->GetSym(hGTASA, "_ZN17CWidgetRegionLook9IsTouchedEP9CVector2D"),
         (void*)aml->GetSym(hGTASA, "_ZN17CWidgetRegionLook10IsHeldDownEv"),
         (void*)aml->GetSym(hGTASA, "_ZN17CWidgetRegionMove9IsTouchedEP9CVector2D"));
+
+    SET_TO(CalcScreenCoors, aml->GetSym(hGTASA, "_ZN7CSprite15CalcScreenCoorsERK5RwV3dPS0_PfS4_bb"));
 
     Draw::Init(); // optional rects only; MenuVSL handles real UI
 

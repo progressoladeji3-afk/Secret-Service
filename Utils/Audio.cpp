@@ -1,4 +1,5 @@
 #include "Audio.h"
+#include "../Gestures.h"
 #include "Config.h"
 #include "Log.h"
 #include "EmbeddedVoices.h"
@@ -15,9 +16,11 @@
 static IBASS* s_Bass = nullptr;
 static uint32_t s_Stream = 0;
 static bool s_Paused = false;
-static std::deque<std::string> s_Queue;
+struct Line { std::string name; int speaker; };
+static std::deque<Line> s_Queue;
+static int s_Speaker = 0;
 
-static std::string Folder() { return SSConfig::GetConfigFolder() + "/audios/"; }
+static std::string Folder() { return SSConfig::GetConfigFolder() + "/audios2/"; }
 
 static bool Exists(const std::string& path)
 {
@@ -46,6 +49,7 @@ void Audio::Init()
 }
 
 bool Audio::Ready() { return s_Bass != nullptr; }
+bool Audio::Busy() { return s_Stream != 0 || !s_Queue.empty(); }
 
 // name_1.wav or name_1.ogg, name_2..., picking one at random
 static std::string PickFile(const std::string& line)
@@ -62,9 +66,9 @@ static std::string PickFile(const std::string& line)
     return count ? found[rand() % count] : std::string();
 }
 
-void Audio::Say(const char* line)
+void Audio::Say(const std::string& line, int speaker)
 {
-    if (s_Bass) s_Queue.push_back(line);
+    if (s_Bass) s_Queue.push_back({ line, speaker });
 }
 
 void Audio::Stop()
@@ -89,17 +93,34 @@ void Audio::Update(bool gamePaused)
 
     if (s_Stream)
     {
-        if (s_Bass->ChannelIsActive(s_Stream) != 0) return;
+        if (s_Bass->ChannelIsActive(s_Stream) != 0)
+        {
+            if (s_Speaker > 0) // fades with CJ's distance from whoever is speaking
+                s_Bass->ChannelSetAttribute(s_Stream, BASS_ATTRIB_VOL, Gestures::Loudness(s_Speaker));
+            return;
+        }
         s_Bass->StreamFree(s_Stream);
         s_Stream = 0;
     }
     if (s_Queue.empty()) return;
 
-    const std::string path = PickFile(s_Queue.front());
+    const Line next = s_Queue.front();
     s_Queue.pop_front();
+    const std::string path = PickFile(next.name);
     if (path.empty()) return;
 
     s_Stream = s_Bass->StreamCreateFile(false, path.c_str(), 0, 0, 0);
-    if (s_Stream) s_Bass->ChannelPlay(s_Stream, true);
-    else Log::Error("Audio: could not open " + path);
+    if (!s_Stream)
+    {
+        Log::Error("Audio: could not open " + path);
+        return;
+    }
+    s_Speaker = next.speaker;
+    if (s_Speaker > 0)
+        s_Bass->ChannelSetAttribute(s_Stream, BASS_ATTRIB_VOL, Gestures::Loudness(s_Speaker));
+    s_Bass->ChannelPlay(s_Stream, true);
+
+    const double seconds = s_Bass->ChannelBytes2Seconds(
+        s_Stream, s_Bass->ChannelGetLength(s_Stream, BASS_POS_BYTE));
+    Gestures::OnLine(next.name, next.speaker, (int)(seconds * 1000.0));
 }

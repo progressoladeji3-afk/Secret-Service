@@ -20,7 +20,36 @@ extern int (*ScreenGetHeight)();
 enum class Stage { Idle, Call, Confirm, EnRoute, Holding, Report };
 
 static const float POST_X = 1479.0f, POST_Y = -1673.0f, POST_Z = 13.1f; // Pershing Square
-static const float PERIMETER = 35.0f;
+static const int INTRUDER_MODEL = 29;
+
+// Every patrol you complete makes the next one harder, with no last round
+static int Round() { return AgentProfile::m_SuccessfulProtections + 1; }
+static float Perimeter() { return Round() < 9 ? 37.0f - 2.0f * Round() : 20.0f; }
+static int AwayLimit() { return Round() < 9 ? 16000 - 1000 * Round() : 7000; }
+static int CallWait() { return Round() < 8 ? 43000 - 4000 * Round() : 15000; }
+
+static int s_Intruder = 0, s_IntruderBlip = 0;
+static int s_IntruderWalk = 0;  // until the walk order is renewed
+static int s_NextIntruder = 0;
+static int s_IntrudersLeft = 0;
+
+static void RemoveIntruder(bool walkAway)
+{
+    if (s_IntruderBlip) CleoFunctions::DISABLE_MARKER(s_IntruderBlip);
+    s_IntruderBlip = 0;
+    if (s_Intruder && CleoFunctions::CHAR_EXISTS(s_Intruder))
+    {
+        if (walkAway)
+        {
+            float x = 0, y = 0, z = 0;
+            CleoFunctions::GET_CHAR_COORDINATES(s_Intruder, &x, &y, &z);
+            CleoFunctions::WALK_TO(s_Intruder, x + (x - POST_X) * 2.0f, y + (y - POST_Y) * 2.0f, z);
+            CleoFunctions::RELEASE_CHAR(s_Intruder);
+        }
+        else CleoFunctions::DELETE_CHAR(s_Intruder);
+    }
+    s_Intruder = 0;
+}
 
 static Stage s_Stage = Stage::Idle;
 static int s_Wait = 8000;       // until the next call
@@ -71,6 +100,7 @@ static void SetStage(Stage s)
 
 static void ClearPost()
 {
+    RemoveIntruder(true);
     CleoFunctions::DISABLE_MARKER(s_Blip);
     CleoFunctions::DESTROY_SPHERE(s_Sphere);
     s_Blip = s_Sphere = 0;
@@ -80,7 +110,7 @@ static void Fail(const char* why)
 {
     ClearPost();
     s_Stage = Stage::Idle;
-    s_Wait = 60000;
+    s_Wait = CallWait();
     AgentProfile::m_FailedProtections++;
     AgentProfile::AddReputation(-10);
     Menu::ShowNotification(std::string(why) + " Reputation -10.", 5000);
@@ -139,7 +169,7 @@ static void Choose(bool left)
     else if (s_Stage == Stage::Report)
     {
         s_Stage = Stage::Idle;
-        s_Wait = 60000;
+        s_Wait = CallWait();
         Menu::ShowNotification(left ? "Agent: Roger that." : "Agent: Copy that.", 3000);
         Radio(left ? "roger" : "copy");
     }
@@ -168,6 +198,61 @@ static void UpdateTouch()
         s_Pressing = false;
         if (In(left, s_PressX, s_PressY) && In(left, x, y)) Choose(true);
         else if (In(right, s_PressX, s_PressY) && In(right, x, y)) Choose(false);
+    }
+}
+
+// A stranger walks toward the post; get to them before they get there
+static void UpdateIntruder(int dt, const CVector& player)
+{
+    if (!s_Intruder)
+    {
+        if (s_IntrudersLeft <= 0 || (s_NextIntruder -= dt) > 0) return;
+        CleoFunctions::REQUEST_MODEL(INTRUDER_MODEL);
+        if (!CleoFunctions::HAS_MODEL_LOADED(INTRUDER_MODEL)) return;
+        const float side = s_IntrudersLeft % 2 ? 1.0f : -1.0f;
+        const float x = POST_X + side * 24.0f, y = POST_Y + side * 6.0f;
+        float z = CleoFunctions::GROUND_Z(x, y, POST_Z + 2.0f);
+        if (fabsf(z - POST_Z) > 4.0f) z = POST_Z;
+        s_Intruder = CleoFunctions::CREATE_CHAR(4, INTRUDER_MODEL, x, y, z, 0.0f);
+        CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(INTRUDER_MODEL);
+        if (!s_Intruder) return;
+        s_IntruderBlip = CleoFunctions::BLIP_FOR_CHAR(s_Intruder);
+        s_IntruderWalk = 0;
+        s_IntrudersLeft--;
+        Menu::ShowNotification("Dispatch: Suspicious person! Intercept them.", 4000);
+        Radio("intruder");
+        return;
+    }
+
+    if (!CleoFunctions::CHAR_ALIVE(s_Intruder))
+    {
+        RemoveIntruder(true);
+        s_NextIntruder = 8000;
+        return;
+    }
+    float x = 0, y = 0, z = 0;
+    CleoFunctions::GET_CHAR_COORDINATES(s_Intruder, &x, &y, &z);
+    if ((s_IntruderWalk -= dt) <= 0)
+    {
+        CleoFunctions::WALK_TO(s_Intruder, POST_X, POST_Y, POST_Z);
+        s_IntruderWalk = 5000;
+    }
+    const float toPlayer = sqrtf((x - player.x) * (x - player.x) + (y - player.y) * (y - player.y));
+    const float toPost = sqrtf((x - POST_X) * (x - POST_X) + (y - POST_Y) * (y - POST_Y));
+    if (toPlayer < 2.8f)
+    {
+        RemoveIntruder(true);
+        s_NextIntruder = 8000;
+        if (Audio::Ready()) Audio::Say("halt", Audio::PLAYER);
+        Menu::ShowNotification("Intruder turned away.", 3000);
+    }
+    else if (toPost < 3.0f)
+    {
+        RemoveIntruder(true);
+        s_NextIntruder = 8000;
+        AgentProfile::AddReputation(-5);
+        Menu::ShowNotification("Perimeter breached! Reputation -5.", 4000);
+        Radio("breach");
     }
 }
 
@@ -212,29 +297,33 @@ void Ops::Update(int dt)
         if (s_Distance < 5.0f && fabsf(pos.z - POST_Z) < 6.0f)
         {
             s_Stage = Stage::Holding;
-            s_Hold = 90000;
+            s_Hold = 60000;
+            s_NextIntruder = 8000;
+            s_IntrudersLeft = Round() - 1 < 3 ? Round() - 1 : 3;
             s_Away = 0;
             ClearPost(); // the marker goes; walk the area freely
             Menu::ShowNotification("Dispatch: Secure the area.", 3000);
             Radio("onsite");
         }
     }
-    else if (s_Distance > PERIMETER)
+    else if (s_Distance > Perimeter())
     {
         if (!s_Away)
         {
             Menu::ShowNotification("Dispatch: Return to the perimeter!", 4000);
             Radio("perimeter");
         }
-        if ((s_Away += dt) > 15000) Fail("You left the area.");
+        if ((s_Away += dt) > AwayLimit()) Fail("You left the area.");
     }
     else
     {
         s_Away = 0;
+        UpdateIntruder(dt, pos);
         if ((s_Hold -= dt) <= 0) Succeed();
     }
 }
 
+int Ops::Intruder() { return s_Intruder; }
 bool Ops::IsTouching() { return s_Pressing; }
 bool Ops::WindowOpen() { return DialogOpen() && !Menu::m_Visible; }
 bool Ops::OnSite() { return HasAssignment() || s_Stage == Stage::Report; }
@@ -245,7 +334,7 @@ const char* Ops::Objective() { return "Guard Pershing Square"; }
 
 std::string Ops::Status()
 {
-    if (s_Stage == Stage::Holding) return s_Away ? "Get back to the area!" : "Patrol " + std::to_string(s_Hold / 1000 + 1) + "s";
+    if (s_Stage == Stage::Holding) return s_Away ? "Get back to the area!" : "Round " + std::to_string(Round()) + " - " + std::to_string(s_Hold / 1000 + 1) + "s";
     if (s_Stage == Stage::EnRoute) return "En route " + std::to_string((int)s_Distance) + " m";
     return "Accepted";
 }

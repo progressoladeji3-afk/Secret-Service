@@ -7,6 +7,8 @@ LOCAL_SRC_FILES  := main.cpp \
                     Kit.cpp \
                     Ops.cpp \
                     Team.cpp \
+                    Gestures.cpp \
+                    Hq.cpp \
                     AgentProfile.cpp \
                     SecretServiceHQ.cpp \
                     Menu/Menu.cpp \

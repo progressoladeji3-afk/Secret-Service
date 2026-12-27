@@ -1,13 +1,20 @@
 #pragma once
 
-// Radio voices, played through the BASS plugin from SecretService/audios/
-// the same way Mod Policia does it. Lines are queued so they never overlap.
+#include <string>
+
+// Voices, played through the BASS plugin from SecretService/audios2/.
+// Lines are queued so they never overlap. A line can belong to a character:
+// it then gets quieter the farther CJ is from them.
 class Audio
 {
 public:
-    static void Init();                    // unpacks the voice files
+    static const int RADIO = 0;   // dispatch in CJ's earpiece
+    static const int PLAYER = -1; // CJ himself
+
+    static void Init();
     static bool Ready();
-    static void Say(const char* line);     // plays line_1, line_2... at random
-    static void Stop();                    // drops anything playing or waiting
+    static bool Busy();
+    static void Say(const std::string& line, int speaker = RADIO); // line_1, line_2... at random
+    static void Stop();
     static void Update(bool gamePaused);
 };

@@ -3,6 +3,7 @@
 #include "Menu.h"
 #include "../Mod.h"
 #include "../Ops.h"
+#include "../Hq.h"
 #include "../AgentProfile.h"
 #include "../SecretServiceHQ.h"
 #include "../Utils/Log.h"
@@ -636,8 +637,8 @@ static void DrawDept()
                      false, "", []() { Mod::PreviewNextKit(); Menu::Close(); }, 54.0f, 6.0f, Icon::Target);
         DrawMenuItem(y, false, "~w~Equipment Access", "~y~Wear your rank uniform and guns",
                      false, "", []() { Mod::WearSuit(); Menu::Close(); }, 54.0f, 6.0f, Icon::Gear);
-        DrawMenuItem(y, true, "~w~Special Transport", "~y~Official transport",
-                     false, "", []() { Menu::ShowNotification("Transport — soon"); }, 54.0f, 6.0f, Icon::Car);
+        DrawMenuItem(y, true, "~w~Special Transport", "~y~Place next HQ item here (setup)",
+                     false, "", []() { Hq::PlaceNext(); Menu::Close(); }, 54.0f, 6.0f, Icon::Car);
         DrawMenuItem(y, false, "~w~Emergency Support", "~y~Immediate assistance",
                      false, "", []() { Menu::ShowNotification("Emergency support — soon"); }, 54.0f, 6.0f, Icon::Radio);
     }

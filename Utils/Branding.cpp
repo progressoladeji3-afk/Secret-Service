@@ -1,4 +1,5 @@
 #include "../Ops.h"
+#include "../Hq.h"
 #include "../Team.h"
 #include "Branding.h"
 #include "Log.h"
@@ -153,6 +154,7 @@ void Branding::Init()
         Input::EndScaleProbe(1000.0f, 1000.0f);
 
         Branding::DrawHQWorldLogo();
+        Hq::Draw();
         Ops::Draw();
         Team::Draw();
         CustomUI::Draw();

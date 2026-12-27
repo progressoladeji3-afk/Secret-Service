@@ -7,7 +7,7 @@
 #include "Utils/Input.h"
 #include "Utils/Config.h"
 #include "Utils/Branding.h"
-#include "Utils/Audio.h"
+#include "Team.h"
 
 bool SecretServiceHQ::m_Initialized = false;
 Vec3 SecretServiceHQ::m_HQPosition = { 1481.0f, -1771.0f, 18.8f };
@@ -90,7 +90,7 @@ void SecretServiceHQ::Update(int dt)
             if (!s_AgentInMarker)
             {
                 s_AgentInMarker = true;
-                Audio::Say("welcome");
+                Team::Welcome(true);
                 if (!Menu::m_Visible)
                     Menu::OpenMain();
             }
@@ -293,7 +293,7 @@ void SecretServiceHQ::OpenRecruitmentPrompt()
         Menu::ShowNotification("SECRET SERVICE — Install MenuVSL to apply | Walk away to decline");
     }
 
-    Audio::Say("visitor");
+    Team::Welcome(false);
     Log::Info("Recruitment prompt opened");
 }
 

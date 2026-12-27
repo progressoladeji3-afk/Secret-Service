@@ -1,6 +1,7 @@
 #include "Mod.h"
 #include "Kit.h"
 #include "Ops.h"
+#include "Hq.h"
 #include "Team.h"
 #include "Utils/Audio.h"
 
@@ -29,6 +30,7 @@ void Mod::Init()
 
     AgentProfile::Load();
     SecretServiceHQ::Init();
+    Hq::Init();
     Menu::Init();
 
     if (AgentProfile::HasProfile())
@@ -104,6 +106,7 @@ void Mod::Update(int dt)
 
     Ops::Update(dt);
     Team::Update(dt);
+    Hq::Update(dt);
     Audio::Update((userPaused && *userPaused) || (codePaused && *codePaused));
     Kit::Update();
 

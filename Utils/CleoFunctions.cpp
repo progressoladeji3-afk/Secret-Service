@@ -34,6 +34,25 @@ static DEFOPCODE(0173, SET_CHAR_HEADING, if);
 static DEFOPCODE(0350, SET_CHAR_STAY_IN_SAME_PLACE, ii);
 static DEFOPCODE(02CE, GET_GROUND_Z, fffv);
 
+static DEFOPCODE(0118, IS_CHAR_DEAD, i);
+static DEFOPCODE(05D3, TASK_GO_STRAIGHT_TO_COORD, ifffii);
+static DEFOPCODE(0639, TASK_TURN_CHAR_TO_FACE_CHAR, ii);
+static DEFOPCODE(0605, TASK_PLAY_ANIM, issfiiiii);
+static DEFOPCODE(0A1A, TASK_PLAY_ANIM_SECONDARY, issfiiiii);
+static DEFOPCODE(00A5, CREATE_CAR, ifffv);
+static DEFOPCODE(0175, SET_CAR_HEADING, if);
+static DEFOPCODE(0229, CHANGE_CAR_COLOUR, iii);
+static DEFOPCODE(056E, DOES_VEHICLE_EXIST, i);
+static DEFOPCODE(01C3, MARK_CAR_AS_NO_LONGER_NEEDED, i);
+static DEFOPCODE(03CA, DOES_OBJECT_EXIST, i);
+static DEFOPCODE(0172, GET_CHAR_HEADING, iv);
+
+static DEFOPCODE(00A6, DELETE_CAR, i);
+static DEFOPCODE(01C2, MARK_CHAR_AS_NO_LONGER_NEEDED, i);
+static DEFOPCODE(073F, GET_RANDOM_CHAR_IN_SPHERE, ffffiiiv);
+static DEFOPCODE(0187, ADD_BLIP_FOR_CHAR, iv);
+static DEFOPCODE(03DE, SET_PED_DENSITY_MULTIPLIER, f);
+
 // Models / objects
 static DEFOPCODE(0247, REQUEST_MODEL, i);
 static DEFOPCODE(0248, HAS_MODEL_LOADED, i);
@@ -270,7 +289,6 @@ int CleoFunctions::CREATE_CHAR(int pedType, int model, float x, float y, float z
     if (handle)
     {
         sautils->ScriptCommand(&scm_SET_CHAR_HEADING, handle, heading);
-        sautils->ScriptCommand(&scm_SET_CHAR_STAY_IN_SAME_PLACE, handle, 1);
     }
     return handle;
 }
@@ -295,4 +313,105 @@ float CleoFunctions::GROUND_Z(float x, float y, float z)
     float ground = z;
     if (sautils) sautils->ScriptCommand(&scm_GET_GROUND_Z, x, y, z, &ground);
     return ground;
+}
+
+bool CleoFunctions::CHAR_ALIVE(int handle)
+{
+    return CHAR_EXISTS(handle) && !sautils->ScriptCommand(&scm_IS_CHAR_DEAD, handle);
+}
+
+void CleoFunctions::SET_CHAR_STAY(int handle, bool stay)
+{
+    if (CHAR_ALIVE(handle)) sautils->ScriptCommand(&scm_SET_CHAR_STAY_IN_SAME_PLACE, handle, stay ? 1 : 0);
+}
+
+void CleoFunctions::WALK_TO(int handle, float x, float y, float z)
+{
+    // 4 = walking pace; give up after 7 seconds if something is in the way
+    if (CHAR_ALIVE(handle)) sautils->ScriptCommand(&scm_TASK_GO_STRAIGHT_TO_COORD, handle, x, y, z, 4, 7000);
+}
+
+void CleoFunctions::FACE_CHAR(int handle, int other)
+{
+    if (CHAR_ALIVE(handle) && CHAR_ALIVE(other))
+        sautils->ScriptCommand(&scm_TASK_TURN_CHAR_TO_FACE_CHAR, handle, other);
+}
+
+// These animations are in ped.ifp, which the game always has loaded
+void CleoFunctions::PLAY_ANIM(int handle, const char* anim, int ms)
+{
+    if (CHAR_ALIVE(handle))
+        sautils->ScriptCommand(&scm_TASK_PLAY_ANIM, handle, anim, "PED", 4.0f, 1, 0, 0, 0, ms);
+}
+
+void CleoFunctions::PLAY_UPPER_ANIM(int handle, const char* anim, int ms)
+{
+    if (CHAR_ALIVE(handle))
+        sautils->ScriptCommand(&scm_TASK_PLAY_ANIM_SECONDARY, handle, anim, "PED", 4.0f, 1, 0, 0, 0, ms);
+}
+
+int CleoFunctions::CREATE_PARKED_CAR(int model, float x, float y, float z, float heading)
+{
+    if (!sautils) return 0;
+    int car = 0;
+    sautils->ScriptCommand(&scm_CREATE_CAR, model, x, y, z, &car);
+    if (car)
+    {
+        sautils->ScriptCommand(&scm_SET_CAR_HEADING, car, heading);
+        sautils->ScriptCommand(&scm_CHANGE_CAR_COLOUR, car, 0, 0); // black
+    }
+    return car;
+}
+
+bool CleoFunctions::CAR_EXISTS(int handle)
+{
+    return sautils && sautils->ScriptCommand(&scm_DOES_VEHICLE_EXIST, handle);
+}
+
+void CleoFunctions::RELEASE_CAR(int handle)
+{
+    if (sautils) sautils->ScriptCommand(&scm_MARK_CAR_AS_NO_LONGER_NEEDED, handle);
+}
+
+bool CleoFunctions::OBJECT_EXISTS(int handle)
+{
+    return sautils && sautils->ScriptCommand(&scm_DOES_OBJECT_EXIST, handle);
+}
+
+float CleoFunctions::GET_PLAYER_HEADING(int playerId)
+{
+    float heading = 0.0f;
+    int actor = GET_PLAYER_ACTOR(playerId);
+    if (sautils && actor > 0) sautils->ScriptCommand(&scm_GET_CHAR_HEADING, actor, &heading);
+    return heading;
+}
+
+void CleoFunctions::DELETE_CAR(int handle)
+{
+    if (CAR_EXISTS(handle)) sautils->ScriptCommand(&scm_DELETE_CAR, handle);
+}
+
+void CleoFunctions::RELEASE_CHAR(int handle)
+{
+    if (CHAR_EXISTS(handle)) sautils->ScriptCommand(&scm_MARK_CHAR_AS_NO_LONGER_NEEDED, handle);
+}
+
+int CleoFunctions::CIVILIAN_NEAR(float x, float y, float z, float radius)
+{
+    if (!sautils) return 0;
+    int ped = -1;
+    if (!sautils->ScriptCommand(&scm_GET_RANDOM_CHAR_IN_SPHERE, x, y, z, radius, 1, 0, 0, &ped)) return 0;
+    return ped > 0 ? ped : 0;
+}
+
+int CleoFunctions::BLIP_FOR_CHAR(int handle)
+{
+    int blip = 0;
+    if (CHAR_EXISTS(handle)) sautils->ScriptCommand(&scm_ADD_BLIP_FOR_CHAR, handle, &blip);
+    return blip;
+}
+
+void CleoFunctions::SET_PED_DENSITY(float multiplier)
+{
+    if (sautils) sautils->ScriptCommand(&scm_SET_PED_DENSITY_MULTIPLIER, multiplier);
 }
