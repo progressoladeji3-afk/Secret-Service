@@ -154,7 +154,6 @@ void Branding::Init()
         Input::EndScaleProbe(1000.0f, 1000.0f);
 
         Branding::DrawHQWorldLogo();
-        Hq::Draw();
         Ops::Draw();
         Team::Draw();
         CustomUI::Draw();
@@ -243,24 +242,9 @@ void Branding::Update(int dt)
     }
 }
 
+// The name and emblem are now part of the City Hall model, so nothing floats
 void Branding::DrawHQWorldLogo()
 {
-    if (!menuVSL || !Mod::m_HasCleoInitialized) return;
-    if (Menu::m_Visible) return;
-    if (IsGamePaused()) return;
-
-    CVector pos(
-        SecretServiceHQ::m_HQPosition.x,
-        SecretServiceHQ::m_HQPosition.y,
-        SecretServiceHQ::m_HQPosition.z + 1.2f
-    );
-
-    menuVSL->SetDrawWithFixedScale(false);
-    menuVSL->DrawWorldText("~y~SECRET SERVICE", pos, CRGBA(255, 215, 0, 255), ALIGN_CENTER);
-    CVector pos2 = pos;
-    pos2.z -= 0.35f;
-    menuVSL->DrawWorldText("~w~HQ", pos2, CRGBA(255, 255, 255, 255), ALIGN_CENTER);
-    menuVSL->SetDrawWithFixedScale(true);
 }
 
 void Branding::DrawFloatingLogo()

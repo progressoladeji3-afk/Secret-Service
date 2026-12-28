@@ -8,6 +8,7 @@
 #include "Utils/Config.h"
 #include "Utils/Branding.h"
 #include "Team.h"
+#include "Interior.h"
 
 bool SecretServiceHQ::m_Initialized = false;
 Vec3 SecretServiceHQ::m_HQPosition = { 1481.0f, -1771.0f, 18.8f };
@@ -257,21 +258,16 @@ void SecretServiceHQ::RemoveMarker()
     DestroyDutyPickup();
 }
 
+// "Near HQ" now means standing at the reception desk inside; the door only lets CJ in
 bool SecretServiceHQ::IsPlayerNearHQ()
 {
-    if (!CleoFunctions::PLAYER_DEFINED(0))
+    if (!Interior::Inside())
         return false;
 
     CVector playerPos = CleoFunctions::GET_PLAYER_POSITION();
-    if (playerPos.x == 0.0f && playerPos.y == 0.0f && playerPos.z == 0.0f)
-        return false;
-
-    float dist = CleoFunctions::DISTANCE_BETWEEN_POINTS(
-        playerPos.x, playerPos.y, playerPos.z,
-        m_HQPosition.x, m_HQPosition.y, m_HQPosition.z
-    );
-
-    return dist < HQ_NEAR_DIST;
+    float x, y, z;
+    Interior::ReceptionPoint(x, y, z);
+    return CleoFunctions::DISTANCE_BETWEEN_POINTS(playerPos.x, playerPos.y, playerPos.z, x, y, z) < 1.8f;
 }
 
 void SecretServiceHQ::OpenRecruitmentPrompt()

@@ -19,8 +19,10 @@ static bool s_Paused = false;
 struct Line { std::string name; int speaker; };
 static std::deque<Line> s_Queue;
 static int s_Speaker = 0;
+static const int CLICK = -2;            // the radio button itself
+static const float RADIO_VOLUME = 0.55f; // dispatch in the earpiece
 
-static std::string Folder() { return SSConfig::GetConfigFolder() + "/audios2/"; }
+static std::string Folder() { return SSConfig::GetConfigFolder() + "/audios3/"; }
 
 static bool Exists(const std::string& path)
 {
@@ -66,9 +68,20 @@ static std::string PickFile(const std::string& line)
     return count ? found[rand() % count] : std::string();
 }
 
+bool Audio::FaceToFace(const std::string& line)
+{
+    return line.compare(0, 5, "reply") == 0 || line.compare(0, 4, "cjhi") == 0 ||
+           line.compare(0, 6, "cjmove") == 0 || line.compare(0, 4, "halt") == 0;
+}
+
 void Audio::Say(const std::string& line, int speaker)
 {
-    if (s_Bass) s_Queue.push_back({ line, speaker });
+    if (!s_Bass) return;
+    // Dispatch, and CJ talking into the earpiece, get the radio click on both sides
+    const bool radio = speaker == RADIO || (speaker == PLAYER && !FaceToFace(line));
+    if (radio) s_Queue.push_back({ "clickon", CLICK });
+    s_Queue.push_back({ line, speaker });
+    if (radio) s_Queue.push_back({ "clickoff", CLICK });
 }
 
 void Audio::Stop()
@@ -118,7 +131,10 @@ void Audio::Update(bool gamePaused)
     s_Speaker = next.speaker;
     if (s_Speaker > 0)
         s_Bass->ChannelSetAttribute(s_Stream, BASS_ATTRIB_VOL, Gestures::Loudness(s_Speaker));
+    else if (s_Speaker == RADIO)
+        s_Bass->ChannelSetAttribute(s_Stream, BASS_ATTRIB_VOL, RADIO_VOLUME);
     s_Bass->ChannelPlay(s_Stream, true);
+    if (s_Speaker == CLICK) return;
 
     const double seconds = s_Bass->ChannelBytes2Seconds(
         s_Stream, s_Bass->ChannelGetLength(s_Stream, BASS_POS_BYTE));

@@ -52,6 +52,14 @@ static DEFOPCODE(01C2, MARK_CHAR_AS_NO_LONGER_NEEDED, i);
 static DEFOPCODE(073F, GET_RANDOM_CHAR_IN_SPHERE, ffffiiiv);
 static DEFOPCODE(0187, ADD_BLIP_FOR_CHAR, iv);
 static DEFOPCODE(03DE, SET_PED_DENSITY_MULTIPLIER, f);
+static DEFOPCODE(04ED, REQUEST_ANIMATION, s);
+static DEFOPCODE(04EE, HAS_ANIMATION_LOADED, s);
+static DEFOPCODE(03A3, IS_CHAR_MALE, i);
+static DEFOPCODE(04BB, SET_AREA_VISIBLE, i);
+static DEFOPCODE(0860, SET_CHAR_AREA_VISIBLE, ii);
+static DEFOPCODE(00A1, SET_CHAR_COORDINATES, ifff);
+static DEFOPCODE(04E4, REQUEST_COLLISION, ff);
+static DEFOPCODE(03CB, LOAD_SCENE, fff);
 
 // Models / objects
 static DEFOPCODE(0247, REQUEST_MODEL, i);
@@ -414,4 +422,46 @@ int CleoFunctions::BLIP_FOR_CHAR(int handle)
 void CleoFunctions::SET_PED_DENSITY(float multiplier)
 {
     if (sautils) sautils->ScriptCommand(&scm_SET_PED_DENSITY_MULTIPLIER, multiplier);
+}
+
+// Talk and gesture animations outside ped.ifp have to be loaded first
+bool CleoFunctions::ANIMS_READY(const char* ifp)
+{
+    if (!sautils) return false;
+    if (sautils->ScriptCommand(&scm_HAS_ANIMATION_LOADED, ifp)) return true;
+    sautils->ScriptCommand(&scm_REQUEST_ANIMATION, ifp);
+    return false;
+}
+
+void CleoFunctions::PLAY_ANIM_FROM(int handle, const char* anim, const char* ifp, int ms)
+{
+    if (!CHAR_ALIVE(handle)) return;
+    if (!ANIMS_READY(ifp)) { PLAY_ANIM(handle, "IDLE_chat", ms); return; }
+    sautils->ScriptCommand(&scm_TASK_PLAY_ANIM, handle, anim, ifp, 4.0f, 1, 0, 0, 0, ms);
+}
+
+bool CleoFunctions::CHAR_MALE(int handle)
+{
+    return CHAR_EXISTS(handle) && sautils->ScriptCommand(&scm_IS_CHAR_MALE, handle);
+}
+
+void CleoFunctions::SET_AREA(int area)
+{
+    if (!sautils) return;
+    sautils->ScriptCommand(&scm_SET_AREA_VISIBLE, area);
+}
+
+void CleoFunctions::SET_CHAR_AREA(int handle, int area)
+{
+    if (CHAR_EXISTS(handle)) sautils->ScriptCommand(&scm_SET_CHAR_AREA_VISIBLE, handle, area);
+}
+
+// Loads the surroundings first so nobody falls through the floor
+void CleoFunctions::TELEPORT(int handle, float x, float y, float z, float heading)
+{
+    if (!CHAR_EXISTS(handle)) return;
+    sautils->ScriptCommand(&scm_REQUEST_COLLISION, x, y);
+    sautils->ScriptCommand(&scm_LOAD_SCENE, x, y, z);
+    sautils->ScriptCommand(&scm_SET_CHAR_COORDINATES, handle, x, y, z);
+    sautils->ScriptCommand(&scm_SET_CHAR_HEADING, handle, heading);
 }

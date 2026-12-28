@@ -76,4 +76,11 @@ public:
     // Floats and spins automatically in-game
     static int  CREATE_PICKUP(int modelId, int pickupType, float x, float y, float z);
     static void DESTROY_PICKUP(int pickupHandle);
+
+    static bool ANIMS_READY(const char* ifp);
+    static void PLAY_ANIM_FROM(int handle, const char* anim, const char* ifp, int ms);
+    static bool CHAR_MALE(int handle);
+    static void SET_AREA(int area);
+    static void SET_CHAR_AREA(int handle, int area);
+    static void TELEPORT(int handle, float x, float y, float z, float heading);
 };

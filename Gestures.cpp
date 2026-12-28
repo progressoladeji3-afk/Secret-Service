@@ -12,9 +12,8 @@ void Gestures::OnLine(const std::string& line, int speaker, int ms)
     {
         if (CleoFunctions::IS_PLAYER_IN_ANY_CAR(0)) return;
         const int cj = CleoFunctions::GET_PLAYER_ACTOR(0);
-        // "reply" lines are face to face; everything else CJ says is into the earpiece
-        const bool face = line.compare(0, 5, "reply") == 0 ||
-                          line.compare(0, 6, "cjmove") == 0 || line.compare(0, 4, "halt") == 0;
+        // everything that is not face to face is said into the earpiece
+        const bool face = Audio::FaceToFace(line);
         CleoFunctions::PLAY_UPPER_ANIM(cj, face ? "IDLE_chat" : "phone_talk", ms);
     }
     else if (speaker > 0 && CleoFunctions::CHAR_ALIVE(speaker))

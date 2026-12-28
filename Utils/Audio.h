@@ -15,6 +15,7 @@ public:
     static bool Ready();
     static bool Busy();
     static void Say(const std::string& line, int speaker = RADIO); // line_1, line_2... at random
+    static bool FaceToFace(const std::string& line); // not said over the radio
     static void Stop();
     static void Update(bool gamePaused);
 };

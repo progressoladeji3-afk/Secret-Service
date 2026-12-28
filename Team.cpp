@@ -1,6 +1,7 @@
 #include "Team.h"
 #include "Mod.h"
 #include "Ops.h"
+#include "Interior.h"
 #include "Menu/Menu.h"
 #include "Utils/Audio.h"
 #include "Utils/Branding.h"
@@ -24,12 +25,11 @@ struct Member
     int model; float dx, dy, heading; bool receptionist;
     int handle; int busy; // ms until free to do something else
 };
-struct Site { float x, y, z; Member* members; int count; bool spawned; };
+struct Site { float x, y, z; Member* members; int count; bool spawned; int area; };
 
 // Ped models: 165/166 agents in black suits, 163/164 dark security suits,
 // 285 tactical team, 150 business woman (receptionist)
 static Member HQ_MEMBERS[] = {
-    { 150,  0.0f,  3.2f, 180.0f, true  },
     { 166, -5.0f,  1.5f, 250.0f, false },
     { 165,  5.0f,  2.0f, 110.0f, false },
     { 163, -7.0f, -3.0f, 300.0f, false },
@@ -44,8 +44,17 @@ static Member SQUARE_MEMBERS[] = {
     { 166, -15.0f,  -6.0f, 320.0f, false },
     { 285,  16.0f,  -8.0f,  45.0f, false },
 };
-static Site s_HQ = { 1481.0f, -1771.0f, 18.8f, HQ_MEMBERS, 6, false };
-static Site s_Square = { 1479.0f, -1673.0f, 13.1f, SQUARE_MEMBERS, 6, false };
+// Inside the lobby (positions from the middle of the room); the first is the desk
+static Member LOBBY_MEMBERS[] = {
+    { 150,  0.0f,  0.0f, 270.0f, true  },
+    { 166,  3.0f,  2.6f, 200.0f, false },
+    { 165,  3.0f, -2.6f, 340.0f, false },
+    { 163, -1.5f,  2.8f, 250.0f, false },
+    { 164,  6.0f,  2.4f, 110.0f, false },
+};
+static Site s_HQ = { 1481.0f, -1771.0f, 18.8f, HQ_MEMBERS, 5, false, 0 };
+static Site s_Lobby = { 368.0f, 173.8f, 1007.4f, LOBBY_MEMBERS, 5, false, 3 };
+static Site s_Square = { 1479.0f, -1673.0f, 13.1f, SQUARE_MEMBERS, 6, false, 0 };
 
 static const char* CHAT[5][2] = {
     { "Agent: Keep your eyes on the hands.",   "You: Understood." },
@@ -112,10 +121,11 @@ static void Spawn(Site& s, bool agents)
         Member& m = s.members[i];
         if (!m.receptionist && !agents) continue;
         const float x = s.x + m.dx, y = s.y + m.dy;
-        float z = CleoFunctions::GROUND_Z(x, y, s.z + 2.0f);
+        float z = s.area ? s.z : CleoFunctions::GROUND_Z(x, y, s.z + 2.0f);
         if (fabsf(z - s.z) > 4.0f) z = s.z;
         m.handle = CleoFunctions::CREATE_CHAR(m.receptionist ? 5 : 4, m.model, x, y, z, m.heading);
         m.busy = Rand(1000, 6000);
+        if (m.handle && s.area) CleoFunctions::SET_CHAR_AREA(m.handle, s.area);
         if (m.handle && m.receptionist) CleoFunctions::SET_CHAR_STAY(m.handle, true);
     }
     for (int i = 0; i < s.count; ++i)
@@ -131,24 +141,59 @@ static bool Position(const Member& m, float& x, float& y, float& z)
     return true;
 }
 
-// Each free agent strolls near their post, or walks over to a colleague for a chat
+// Small things an agent does on their own
+struct Act { const char* anim; const char* ifp; int ms; };
+static const Act IDLES[] = {
+    { "Coplook_watch",  "COP_AMBIENT", 5000 },
+    { "Coplook_think",  "COP_AMBIENT", 4000 },
+    { "Coplook_nod",    "COP_AMBIENT", 2500 },
+    { "Coplook_shake",  "COP_AMBIENT", 2500 },
+    { "Coplook_loop",   "COP_AMBIENT", 6000 },
+    { "Copbrowse_loop", "COP_AMBIENT", 4000 },
+    { "XPRESSscratch",  "PED",         3000 },
+    { "IDLE_HBHB",      "PED",         3500 },
+    { "phone_talk",     "PED",         4500 }, // checking in on the earpiece
+};
+static const char* TALKS[8] = { "prtial_gngtlkA", "prtial_gngtlkB", "prtial_gngtlkC", "prtial_gngtlkD",
+                                "prtial_gngtlkE", "prtial_gngtlkF", "prtial_gngtlkG", "prtial_gngtlkH" };
+
+static int s_Pair[2] = { 0, 0 }; // agents in a conversation
+static int s_PairTime = 0, s_PairTurn = 0, s_PairBeat = 0;
+
+// The two in a conversation take turns: one talks with his hands, one listens
+static void Converse(int dt)
+{
+    if (s_PairTime <= 0) return;
+    s_PairTime -= dt;
+    if ((s_PairBeat -= dt) > 0) return;
+    if (!CleoFunctions::CHAR_ALIVE(s_Pair[0]) || !CleoFunctions::CHAR_ALIVE(s_Pair[1])) { s_PairTime = 0; return; }
+    const int speaker = s_Pair[s_PairTurn], listener = s_Pair[1 - s_PairTurn];
+    CleoFunctions::PLAY_ANIM_FROM(speaker, TALKS[rand() % 8], "GANGS", 2800);
+    if (rand() % 2) CleoFunctions::PLAY_ANIM_FROM(listener, rand() % 3 ? "Coplook_nod" : "Coplook_shake", "COP_AMBIENT", 2200);
+    s_PairTurn = 1 - s_PairTurn;
+    s_PairBeat = 3000;
+}
+
+// Each free agent strolls near their post, does something idle,
+// or walks over to a colleague, shakes hands and talks
 static void Behave(Site& s, int dt, const CVector& player)
 {
     for (int i = 0; i < s.count; ++i)
         if (s.members[i].busy > 0) s.members[i].busy -= dt;
 
+    Converse(dt);
     if (s_Think > 0) return;
 
     Member& m = s.members[Rand(0, s.count - 1)];
     float x, y, z;
     if (m.receptionist || m.busy > 0 || m.handle == s_Greeter || !Position(m, x, y, z)) return;
-    s_Think = 900;
+    s_Think = 500;
 
+    const int roll = rand() % 10;
     Member& other = s.members[Rand(0, s.count - 1)];
     float ox, oy, oz;
-    const bool chat = &other != &m && !other.receptionist && other.busy <= 0 &&
-                      other.handle != s_Greeter && Position(other, ox, oy, oz) &&
-                      Distance(x, y, ox, oy) < 14.0f && rand() % 2 == 0;
+    const bool chat = roll < 4 && s_PairTime <= 0 && &other != &m && !other.receptionist && other.busy <= 0 &&
+                      other.handle != s_Greeter && Position(other, ox, oy, oz) && Distance(x, y, ox, oy) < 14.0f;
     if (chat)
     {
         if (Distance(x, y, ox, oy) > 2.0f)
@@ -160,23 +205,48 @@ static void Behave(Site& s, int dt, const CVector& player)
         }
         CleoFunctions::FACE_CHAR(m.handle, other.handle);
         CleoFunctions::FACE_CHAR(other.handle, m.handle);
-        CleoFunctions::PLAY_ANIM(m.handle, "IDLE_chat", 6000);
-        CleoFunctions::PLAY_ANIM(other.handle, "IDLE_chat", 6000);
-        m.busy = other.busy = 7000;
+        s_Pair[0] = m.handle; s_Pair[1] = other.handle;
+        s_PairTurn = 0;
+        s_PairTime = 12000;
+        s_PairBeat = 900;
+        if (rand() % 3 == 0) // greet each other first
+        {
+            CleoFunctions::PLAY_ANIM_FROM(m.handle, "hndshkaa", "GANGS", 2600);
+            CleoFunctions::PLAY_ANIM_FROM(other.handle, "hndshkaa", "GANGS", 2600);
+            s_PairBeat = 2800;
+        }
+        m.busy = other.busy = 13000;
         if (!Audio::Busy() && !Ops::WindowOpen() && Distance(player.x, player.y, x, y) < 18.0f)
         {
-            const std::string n = std::to_string(Rand(1, 5));
+            const std::string n = std::to_string(Rand(1, 9));
             Audio::Say("banter" + n, m.handle);
             Audio::Say("answer" + n, other.handle);
         }
         return;
     }
 
+    const float toCj = Distance(player.x, player.y, x, y);
+    if (roll < 5 && toCj < 6.0f && Mod::m_IsAgent) // acknowledge CJ
+    {
+        CleoFunctions::SET_CHAR_HEADING(m.handle, atan2f(-(player.x - x), player.y - y) * 57.2958f);
+        CleoFunctions::PLAY_ANIM_FROM(m.handle, "Coplook_nod", "COP_AMBIENT", 2200);
+        m.busy = 4000;
+        return;
+    }
+    if (roll < 7)
+    {
+        const Act& act = IDLES[rand() % (sizeof(IDLES) / sizeof(IDLES[0]))];
+        CleoFunctions::PLAY_ANIM_FROM(m.handle, act.anim, act.ifp, act.ms);
+        m.busy = act.ms + Rand(500, 2500);
+        return;
+    }
+
     // stroll to a point near the agent's own post
-    const float tx = s.x + m.dx + Rand(-30, 30) * 0.1f;
-    const float ty = s.y + m.dy + Rand(-30, 30) * 0.1f;
+    const float reach = s.area ? 0.12f : 0.1f;
+    const float tx = s.x + m.dx + Rand(-30, 30) * reach;
+    const float ty = s.y + m.dy + Rand(-30, 30) * (s.area ? 0.04f : 0.1f);
     CleoFunctions::WALK_TO(m.handle, tx, ty, z);
-    m.busy = Rand(5000, 11000);
+    m.busy = Rand(4000, 8000);
 }
 
 // Bystanders who come too close are told to leave by CJ or the closest agent
@@ -227,13 +297,71 @@ static void Subtitle(int line)
     Audio::Say("reply" + n, Audio::PLAYER);
 }
 
+// CJ talking to a member of the public
+static int s_Civilian = 0;     // one standing close enough
+static int s_Spoke = 0;        // the one being talked to
+static int s_SpokeTime = 0;    // until they are free again
+
+static void LetGo()
+{
+    if (s_Spoke) CleoFunctions::RELEASE_CHAR(s_Spoke);
+    s_Spoke = 0;
+}
+
+static void FaceEachOther(int civilian, const CVector& player)
+{
+    float x = 0, y = 0, z = 0;
+    CleoFunctions::GET_CHAR_COORDINATES(civilian, &x, &y, &z);
+    CleoFunctions::SET_CHAR_HEADING(civilian, atan2f(-(player.x - x), player.y - y) * 57.2958f);
+    CleoFunctions::SET_CHAR_HEADING(CleoFunctions::GET_PLAYER_ACTOR(0), atan2f(-(x - player.x), y - player.y) * 57.2958f);
+}
+
+static void ChatWith(int civilian, const CVector& player)
+{
+    LetGo();
+    FaceEachOther(civilian, player);
+    const bool male = CleoFunctions::CHAR_MALE(civilian);
+    CleoFunctions::PLAY_ANIM(civilian, "IDLE_chat", 7000);
+    Audio::Say("cjhi" + std::to_string(Rand(1, 3)), Audio::PLAYER);
+    Audio::Say((male ? "civm" : "civf") + std::to_string(Rand(1, 3)), civilian);
+    s_Spoke = civilian;
+    s_SpokeTime = 8000;
+}
+
+static void SendAway(int civilian, const CVector& player)
+{
+    LetGo();
+    FaceEachOther(civilian, player);
+    const bool male = CleoFunctions::CHAR_MALE(civilian);
+    Audio::Say("cjmove" + std::to_string(Rand(1, 3)), Audio::PLAYER);
+    Audio::Say((male ? "okm" : "okf") + std::to_string(Rand(1, 2)), civilian);
+    s_Spoke = civilian;
+    s_SpokeTime = 2500; // then they walk off
+}
+
+static void UpdateCivilian(int dt, const CVector& player)
+{
+    if (s_Spoke && (s_SpokeTime -= dt) <= 0)
+    {
+        float x = 0, y = 0, z = 0;
+        if (CleoFunctions::CHAR_ALIVE(s_Spoke))
+        {
+            CleoFunctions::GET_CHAR_COORDINATES(s_Spoke, &x, &y, &z);
+            float dx = x - player.x, dy = y - player.y;
+            const float len = sqrtf(dx * dx + dy * dy);
+            if (len > 0.1f) CleoFunctions::WALK_TO(s_Spoke, x + dx / len * 16.0f, y + dy / len * 16.0f, z);
+        }
+        LetGo();
+    }
+}
+
 void Team::Welcome(bool agent)
 {
     int speaker = Audio::RADIO;
     float x, y, z;
-    if (Position(HQ_MEMBERS[0], x, y, z))
+    if (Position(LOBBY_MEMBERS[0], x, y, z))
     {
-        speaker = HQ_MEMBERS[0].handle;
+        speaker = LOBBY_MEMBERS[0].handle;
         const CVector p = CleoFunctions::GET_PLAYER_POSITION();
         CleoFunctions::SET_CHAR_HEADING(speaker, atan2f(-(p.x - x), p.y - y) * 57.2958f);
     }
@@ -246,23 +374,41 @@ void Team::Update(int dt)
 
     const CVector player = CleoFunctions::GET_PLAYER_POSITION();
 
-    // Headquarters is always staffed; agents only appear there once you have joined
-    static bool hqHasAgents = false;
+    // Ready the talk animations before anyone needs them
+    CleoFunctions::ANIMS_READY("COP_AMBIENT");
+    CleoFunctions::ANIMS_READY("GANGS");
+
+    // Agents stand outside once you have joined; the desk inside is always staffed
+    static bool lobbyHasAgents = false;
     const float hq = Distance(player.x, player.y, s_HQ.x, s_HQ.y);
-    if (s_HQ.spawned && (hq > 90.0f || hqHasAgents != Mod::m_IsAgent)) Despawn(s_HQ);
-    if (!s_HQ.spawned && hq < 60.0f) { hqHasAgents = Mod::m_IsAgent; Spawn(s_HQ, Mod::m_IsAgent); }
+    if (s_HQ.spawned && (hq > 90.0f || !Mod::m_IsAgent)) Despawn(s_HQ);
+    if (!s_HQ.spawned && Mod::m_IsAgent && hq < 60.0f) Spawn(s_HQ, true);
+
+    const bool inside = Interior::Inside();
+    if (s_Lobby.spawned && (!inside || lobbyHasAgents != Mod::m_IsAgent)) Despawn(s_Lobby);
+    if (!s_Lobby.spawned && inside)
+    {
+        float x, y, z, h;
+        Interior::ReceptionistPoint(x, y, z, h);
+        s_Lobby.x = x; s_Lobby.y = y;
+        LOBBY_MEMBERS[0].heading = h;
+        lobbyHasAgents = Mod::m_IsAgent;
+        Spawn(s_Lobby, Mod::m_IsAgent);
+        if (s_Lobby.spawned) Team::Welcome(Mod::m_IsAgent);
+    }
 
     // The job site is staffed while you have the assignment
     const float sq = Distance(player.x, player.y, s_Square.x, s_Square.y);
     if (s_Square.spawned && (sq > 90.0f || (!Ops::OnSite() && sq > 45.0f))) Despawn(s_Square);
     if (!s_Square.spawned && Ops::OnSite() && sq < 80.0f) Spawn(s_Square, true);
 
-    Site* site = s_HQ.spawned && hq < 40.0f ? &s_HQ : (s_Square.spawned && sq < 60.0f ? &s_Square : nullptr);
+    Site* site = s_Lobby.spawned ? &s_Lobby
+               : s_HQ.spawned && hq < 40.0f ? &s_HQ : (s_Square.spawned && sq < 60.0f ? &s_Square : nullptr);
 
     if (s_Think > 0) s_Think -= dt;
     if (s_TalkTime > 0) s_TalkTime -= dt;
     if (site) Behave(*site, dt, player);
-    if (site && Mod::m_IsAgent && !CleoFunctions::IS_PLAYER_IN_ANY_CAR(0)) ClearCrowd(*site, dt, player);
+    if (site && !site->area && Mod::m_IsAgent && !CleoFunctions::IS_PLAYER_IN_ANY_CAR(0)) ClearCrowd(*site, dt, player);
 
     // Fewer people walk the streets around an active job
     const bool secure = Ops::OnSite() && sq < 80.0f;
@@ -274,6 +420,8 @@ void Team::Update(int dt)
 
     const bool onFoot = !CleoFunctions::IS_PLAYER_IN_ANY_CAR(0);
     const bool quiet = !Audio::Busy() && !Ops::WindowOpen() && !Menu::m_Visible;
+
+    UpdateCivilian(dt, player);
 
     // Now and then an agent comes over to CJ, or dispatch calls one of them
     s_Near = 0;
@@ -293,7 +441,13 @@ void Team::Update(int dt)
                 if (d < 2.2f && quiet)
                 {
                     CleoFunctions::SET_CHAR_HEADING(m.handle, atan2f(-(player.x - x), player.y - y) * 57.2958f);
-                    Subtitle(Rand(0, 4));
+                    if (rand() % 2)
+                    {
+                        CleoFunctions::PLAY_ANIM_FROM(m.handle, "hndshkaa", "GANGS", 2600);
+                        CleoFunctions::PLAY_ANIM_FROM(CleoFunctions::GET_PLAYER_ACTOR(0), "hndshkaa", "GANGS", 2600);
+                        Audio::Say("salute" + std::to_string(Rand(1, 3)), m.handle);
+                    }
+                    else Subtitle(Rand(0, 4));
                     m.busy = 7000;
                     s_Greeter = 0;
                 }
@@ -315,7 +469,7 @@ void Team::Update(int dt)
                 pick.busy = 6000;
                 CleoFunctions::WALK_TO(pick.handle, player.x + (x - player.x) / d * 1.4f,
                                        player.y + (y - player.y) / d * 1.4f, player.z);
-                s_GreetWait = Rand(35000, 70000);
+                s_GreetWait = Rand(20000, 40000);
             }
             else if (s_AmbientWait <= 0 && d < 25.0f && pick.busy <= 0)
             {
@@ -328,28 +482,50 @@ void Team::Update(int dt)
         }
     }
 
-    // TALK and RADIO buttons
-    Box talk, radio;
+    // A member of the public within reach, when no colleague is
+    s_Civilian = 0;
+    if (onFoot && !inside && !s_Near && !s_Spoke)
+    {
+        const int ped = CleoFunctions::CIVILIAN_NEAR(player.x, player.y, player.z, 2.8f);
+        if (ped && ped != Ops::Intruder()) s_Civilian = ped;
+    }
+    // hold on to the one the buttons are showing for, so it does not flicker
+    static int shown = 0;
+    static int hold = 0;
+    if (s_Civilian) { shown = s_Civilian; hold = 700; }
+    else if ((hold -= dt) <= 0 || s_Near || s_Spoke || !onFoot) shown = 0;
+    s_Civilian = shown && CleoFunctions::CHAR_ALIVE(shown) ? shown : 0;
+
+    // TALK, MOVE ALONG and RADIO buttons
+    Box talk, radio, move;
     Layout(talk, radio);
+    move = talk;
+    if (s_Civilian && Mod::m_IsAgent) { talk.x -= 100.0f; move.x += 100.0f; }
     float tx, ty;
     Input::GetTouchMenu(tx, ty);
-    const bool canTalk = s_Near && s_TalkTime <= 0 && quiet;
+    const bool canTalk = (s_Near || s_Civilian) && s_TalkTime <= 0 && quiet;
+    const bool canMove = s_Civilian && Mod::m_IsAgent && quiet;
     const bool canRadio = Mod::m_Enabled && onFoot && quiet;
 
     if (Input::IsTouchDown())
     {
         if (!s_Pressing && canTalk && In(talk, tx, ty)) s_Pressing = 1;
+        if (!s_Pressing && canMove && In(move, tx, ty)) s_Pressing = 3;
         if (!s_Pressing && canRadio && In(radio, tx, ty)) s_Pressing = 2;
         return;
     }
     const int pressed = s_Pressing;
     s_Pressing = 0;
-    if (pressed == 1 && canTalk && In(talk, tx, ty))
+    if (pressed == 1 && canTalk && !s_Near && In(talk, tx, ty))
+        ChatWith(s_Civilian, player);
+    else if (pressed == 3 && canMove && In(move, tx, ty))
+        SendAway(s_Civilian, player);
+    else if (pressed == 1 && canTalk && In(talk, tx, ty))
     {
         float x = 0, y = 0, z = 0;
         CleoFunctions::GET_CHAR_COORDINATES(s_Near, &x, &y, &z);
         CleoFunctions::SET_CHAR_HEADING(s_Near, atan2f(-(player.x - x), player.y - y) * 57.2958f);
-        for (Site* s : { &s_HQ, &s_Square })
+        for (Site* s : { &s_HQ, &s_Lobby, &s_Square })
             for (int i = 0; i < s->count; ++i)
                 if (s->members[i].handle == s_Near) s->members[i].busy = 8000;
         Subtitle(Rand(0, 4));
@@ -370,6 +546,8 @@ void Team::Draw()
 
     Box talk, radio;
     Layout(talk, radio);
+    Box move = talk;
+    if (s_Civilian && Mod::m_IsAgent) { talk.x -= 100.0f; move.x += 100.0f; }
     const CRGBA navy(8, 22, 60, 235), gold(255, 200, 40, 255), white(255, 255, 255, 255);
     mv->SetDrawWithFixedScale(true);
 
@@ -388,5 +566,9 @@ void Team::Draw()
         mv->DrawString(CHAT[s_Line][0], CVector2D(talk.x + talk.w * 0.5f, talk.y - 16), white, ALIGN_CENTER);
         mv->DrawString(std::string("~y~") + CHAT[s_Line][1], CVector2D(talk.x + talk.w * 0.5f, talk.y + 14), gold, ALIGN_CENTER);
     }
-    else if (s_Near && !Audio::Busy()) button(talk, "~w~TALK");
+    else if ((s_Near || s_Civilian) && !Audio::Busy())
+    {
+        button(talk, "~w~TALK");
+        if (s_Civilian && Mod::m_IsAgent) button(move, "~w~MOVE ALONG");
+    }
 }
