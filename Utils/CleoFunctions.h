@@ -83,4 +83,6 @@ public:
     static void SET_AREA(int area);
     static void SET_CHAR_AREA(int handle, int area);
     static void TELEPORT(int handle, float x, float y, float z, float heading);
+    static int  CREATE_OBJECT_AT(int model, float x, float y, float z, float heading);
+    static void SET_OBJECT_AREA(int object, int area);
 };

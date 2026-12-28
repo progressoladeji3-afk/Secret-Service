@@ -5,7 +5,7 @@ Complete government-protection career simulation mod for **GTA San Andreas Andro
 ## Current status (v0.1.5)
 
 - Stable load (CLEO deferred until player is defined — Danilo ModPolicia pattern)
-- **HQ at LS City Hall** — red sphere + map blip + floating duty pickup (model 1247 star)
+- **HQ compound on Santa Maria beach** — red sphere + map blip + floating duty pickup (model 1247 star)
 - **Recruitment: Accept / Decline** (phone widget or walk away)
 - Persistent agent profile + duty toggle
 - **Native drawn menu** — uses the game’s own `CSprite2d` / `CFont`  
@@ -33,7 +33,7 @@ Required: AML 1.3+, CLEO 2.0.1.x, SAUtils 1.6, GTA SA Android **2.00**
 ## How to use
 
 1. Load the game
-2. Go to **Los Santos City Hall** (map blip / red checkpoint)
+2. Go to the **headquarters on Santa Maria beach** (map blip / red checkpoint)
 3. Stand in the marker → welcome message
 4. **Accept** with the **phone widget**, or **Decline** by leaving
 5. After join: phone widget / top-left tap opens the Secret Service menu
@@ -54,3 +54,12 @@ Required: AML 1.3+, CLEO 2.0.1.x, SAUtils 1.6, GTA SA Android **2.00**
 Reference: Danilo1301 GTASA_libModPolicia 1.6.2-style core + MenuVSL symbol path for drawing.
 
 **Author:** Progress (Ola Digital World / DealTree)
+
+## Headquarters files (`assets/hq`)
+
+1. Import `sshqground.dff`, `sshqbuild.dff` and `sshqwall.dff` into `gta3.img`.
+2. Copy `secretservice.ide` and `secretservice.col` to `data/maps/`.
+3. Add to `data/gta.dat`, after the other `IDE` lines:
+
+       IDE DATA\MAPS\SECRETSERVICE.IDE
+       COLFILE 0 DATA\MAPS\SECRETSERVICE.COL

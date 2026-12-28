@@ -2,6 +2,7 @@
 #include "Mod.h"
 #include "Ops.h"
 #include "Interior.h"
+#include "Compound.h"
 #include "Menu/Menu.h"
 #include "Utils/Audio.h"
 #include "Utils/Branding.h"
@@ -30,11 +31,21 @@ struct Site { float x, y, z; Member* members; int count; bool spawned; int area;
 // Ped models: 165/166 agents in black suits, 163/164 dark security suits,
 // 285 tactical team, 150 business woman (receptionist)
 static Member HQ_MEMBERS[] = {
-    { 166, -5.0f,  1.5f, 250.0f, false },
-    { 165,  5.0f,  2.0f, 110.0f, false },
-    { 163, -7.0f, -3.0f, 300.0f, false },
-    { 164,  6.5f, -3.5f,  60.0f, false },
-    { 166,  2.5f, -6.0f,   0.0f, false },
+    { 166, 0.0f, 0.0f, 0.0f, false },
+    { 165, 0.0f, 0.0f, 0.0f, false },
+    { 163, 0.0f, 0.0f, 0.0f, false },
+    { 164, 0.0f, 0.0f, 0.0f, false },
+    { 166, 0.0f, 0.0f, 0.0f, false },
+    { 285, 0.0f, 0.0f, 0.0f, false },
+};
+// Posts in the compound: x, y, facing (see Compound.h)
+static const float HQ_POSTS[6][3] = {
+    {  -4.5f,  3.0f, 180.0f }, // gate, facing out
+    {   4.5f,  3.0f, 180.0f },
+    {  -4.0f, 24.0f, 270.0f }, // drive
+    {   4.0f, 42.0f, 180.0f }, // by the door
+    { -19.0f, 24.0f,  90.0f }, // parking yard
+    {  19.0f, 30.0f, 270.0f },
 };
 static Member SQUARE_MEMBERS[] = {
     { 166,  -8.0f,   4.0f,  90.0f, false },
@@ -52,7 +63,7 @@ static Member LOBBY_MEMBERS[] = {
     { 163, -1.5f,  2.8f, 250.0f, false },
     { 164,  6.0f,  2.4f, 110.0f, false },
 };
-static Site s_HQ = { 1481.0f, -1771.0f, 18.8f, HQ_MEMBERS, 5, false, 0 };
+static Site s_HQ = { 0.0f, 0.0f, 0.0f, HQ_MEMBERS, 6, false, 0 };
 static Site s_Lobby = { 368.0f, 173.8f, 1007.4f, LOBBY_MEMBERS, 5, false, 3 };
 static Site s_Square = { 1479.0f, -1673.0f, 13.1f, SQUARE_MEMBERS, 6, false, 0 };
 
@@ -368,6 +379,25 @@ void Team::Welcome(bool agent)
     Audio::Say(agent ? "welcome" : "visitor", speaker);
 }
 
+// Brings the outdoor posts to wherever the headquarters stands
+static void FollowCompound()
+{
+    static int revision = 0;
+    if (revision == Compound::Revision()) return;
+    revision = Compound::Revision();
+    Despawn(s_HQ);
+    Compound::World(0.0f, 24.0f, s_HQ.x, s_HQ.y);
+    s_HQ.z = Compound::Floor() + 1.0f;
+    for (int i = 0; i < s_HQ.count; ++i)
+    {
+        float x, y;
+        Compound::World(HQ_POSTS[i][0], HQ_POSTS[i][1], x, y);
+        HQ_MEMBERS[i].dx = x - s_HQ.x;
+        HQ_MEMBERS[i].dy = y - s_HQ.y;
+        HQ_MEMBERS[i].heading = Compound::Heading() + HQ_POSTS[i][2];
+    }
+}
+
 void Team::Update(int dt)
 {
     if (!Mod::m_HasCleoInitialized || Paused() || !CleoFunctions::PLAYER_DEFINED(0)) return;
@@ -378,11 +408,13 @@ void Team::Update(int dt)
     CleoFunctions::ANIMS_READY("COP_AMBIENT");
     CleoFunctions::ANIMS_READY("GANGS");
 
+    FollowCompound();
+
     // Agents stand outside once you have joined; the desk inside is always staffed
     static bool lobbyHasAgents = false;
     const float hq = Distance(player.x, player.y, s_HQ.x, s_HQ.y);
-    if (s_HQ.spawned && (hq > 90.0f || !Mod::m_IsAgent)) Despawn(s_HQ);
-    if (!s_HQ.spawned && Mod::m_IsAgent && hq < 60.0f) Spawn(s_HQ, true);
+    if (s_HQ.spawned && (hq > 130.0f || !Mod::m_IsAgent || !Compound::Built())) Despawn(s_HQ);
+    if (!s_HQ.spawned && Mod::m_IsAgent && Compound::Built() && hq < 100.0f) Spawn(s_HQ, true);
 
     const bool inside = Interior::Inside();
     if (s_Lobby.spawned && (!inside || lobbyHasAgents != Mod::m_IsAgent)) Despawn(s_Lobby);
@@ -403,7 +435,7 @@ void Team::Update(int dt)
     if (!s_Square.spawned && Ops::OnSite() && sq < 80.0f) Spawn(s_Square, true);
 
     Site* site = s_Lobby.spawned ? &s_Lobby
-               : s_HQ.spawned && hq < 40.0f ? &s_HQ : (s_Square.spawned && sq < 60.0f ? &s_Square : nullptr);
+               : s_HQ.spawned && hq < 55.0f ? &s_HQ : (s_Square.spawned && sq < 60.0f ? &s_Square : nullptr);
 
     if (s_Think > 0) s_Think -= dt;
     if (s_TalkTime > 0) s_TalkTime -= dt;

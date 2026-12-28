@@ -39,6 +39,7 @@ public:
     static void UpdateDutyPickup(int dt);
     static void DestroyDutyPickup();
     static void RemoveMarker();
+    static void MoveMarker();   // after the headquarters moves
     static bool IsPlayerNearHQ();
     static void OpenRecruitmentPrompt();
     static void AcceptRecruitment();

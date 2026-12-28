@@ -637,7 +637,7 @@ static void DrawDept()
                      false, "", []() { Mod::PreviewNextKit(); Menu::Close(); }, 54.0f, 6.0f, Icon::Target);
         DrawMenuItem(y, false, "~w~Equipment Access", "~y~Wear your rank uniform and guns",
                      false, "", []() { Mod::WearSuit(); Menu::Close(); }, 54.0f, 6.0f, Icon::Gear);
-        DrawMenuItem(y, true, "~w~Special Transport", "~y~Place next HQ item here (setup)",
+        DrawMenuItem(y, true, "~w~Special Transport", "~y~Move HQ in front of you (setup)",
                      false, "", []() { Hq::PlaceNext(); Menu::Close(); }, 54.0f, 6.0f, Icon::Car);
         DrawMenuItem(y, false, "~w~Emergency Support", "~y~Immediate assistance",
                      false, "", []() { Menu::ShowNotification("Emergency support — soon"); }, 54.0f, 6.0f, Icon::Radio);

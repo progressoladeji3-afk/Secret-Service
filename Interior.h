@@ -2,7 +2,7 @@
 #include "mod/amlmod.h"
 
 // The headquarters lobby: one of the game's own government office interiors,
-// entered through the marker at the City Hall door.
+// entered through the marker at the headquarters door.
 class Interior
 {
 public:

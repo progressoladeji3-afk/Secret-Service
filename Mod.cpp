@@ -13,6 +13,7 @@
 #include "Utils/Branding.h"
 #include "AgentProfile.h"
 #include "SecretServiceHQ.h"
+#include "Compound.h"
 #include "Menu/Menu.h"
 #include "Menu/Draw.h"
 
@@ -30,6 +31,7 @@ void Mod::Init()
     Log::Info("Mod::Init()");
 
     AgentProfile::Load();
+    Compound::Init();
     SecretServiceHQ::Init();
     Hq::Init();
     Interior::Init();
@@ -53,7 +55,7 @@ void Mod::CleoInit()
     SecretServiceHQ::CreateMarker();
 
     CleoFunctions::SHOW_TEXT_BOX("SS_RDY");
-    Log::Info("SECRET SERVICE ready — go to LS City Hall red marker (or FBI Rancher).");
+    Log::Info("SECRET SERVICE ready — go to the headquarters on Santa Maria beach (or FBI Rancher).");
 
     Log::Info("Mod::CleoInit() complete");
 }
@@ -108,6 +110,7 @@ void Mod::Update(int dt)
 
     Ops::Update(dt);
     Team::Update(dt);
+    Compound::Update(dt);
     Hq::Update(dt);
     Interior::Update(dt);
     Audio::Update((userPaused && *userPaused) || (codePaused && *codePaused));

@@ -15,6 +15,7 @@
 #include "Utils/Branding.h"
 #include "Menu/Draw.h"
 #include "Mod.h"
+#include "Compound.h"
 #include "Utils/Input.h"
 #include "opcodes.h"
 
@@ -158,6 +159,7 @@ extern "C" void OnModLoad()
     if (!CTouchInterface_m_bTouchDown)
         SET_TO(CTouchInterface_m_bTouchDown, aml->GetSym(hGTASA, "_ZN15CTouchInterface12m_bTouchDownE"));
 
+    Compound::SetModelTable((void**)aml->GetSym(hGTASA, "_ZN10CModelInfo16ms_modelInfoPtrsE"));
     SET_TO(pVehiclePool, aml->GetSym(hGTASA, "_ZN6CPools15ms_pVehiclePoolE"));
     SET_TO(pPedPool, aml->GetSym(hGTASA, "_ZN6CPools11ms_pPedPoolE"));
     SET_TO(ScreenGetWidth, aml->GetSym(hGTASA, "_Z17OS_ScreenGetWidthv"));
@@ -199,7 +201,7 @@ extern "C" void OnModLoad()
 
     Log::Info("Load() END - SECRET SERVICE v0.2.0 ready");
     if (g_menuVSL)
-        Log::Info("Go to LS City Hall red marker — MenuVSL recruitment window will open.");
+        Log::Info("Go to the beach headquarters marker — MenuVSL recruitment window will open.");
     else
         Log::Info("Install MenuVSL, then retest for elegant menu.");
 }

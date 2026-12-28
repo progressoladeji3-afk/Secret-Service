@@ -1,4 +1,5 @@
 #include "Interior.h"
+#include "Compound.h"
 #include "Mod.h"
 #include "Menu/Menu.h"
 #include "Utils/CleoFunctions.h"
@@ -14,8 +15,6 @@ static const int AREA = 3;
 static const float FLOOR = 1007.4f;
 static const float ARRIVE_X = 374.67f, ARRIVE_Y = 173.8f;
 static const float EXIT_X = 377.4f, EXIT_Y = 173.8f;
-// City Hall door, outside
-static const float DOOR_X = 1481.0f, DOOR_Y = -1771.0f, DOOR_Z = 18.8f;
 
 static float s_X = 368.0f, s_Y = 173.8f, s_Heading = 270.0f; // receptionist
 static bool s_DoorArmed = false, s_ExitArmed = false, s_Entered = false;
@@ -92,7 +91,9 @@ static void Leave(int actor, bool teleport)
     ClearSpheres();
     CleoFunctions::SET_AREA(0);
     CleoFunctions::SET_CHAR_AREA(actor, 0);
-    if (teleport) CleoFunctions::TELEPORT(actor, DOOR_X, DOOR_Y + 2.8f, DOOR_Z - 1.0f, 0.0f);
+    float x, y;
+    Compound::World(0.0f, 42.0f, x, y); // just outside the door, facing the gate
+    if (teleport) CleoFunctions::TELEPORT(actor, x, y, Compound::Floor(), Compound::Heading() + 180.0f);
     s_Entered = false;
     s_DoorArmed = false;
 }
@@ -124,6 +125,8 @@ void Interior::Update(int dt)
         return;
     }
 
+    float DOOR_X, DOOR_Y, DOOR_Z;
+    Compound::Door(DOOR_X, DOOR_Y, DOOR_Z);
     const float d = Flat(p.x, p.y, DOOR_X, DOOR_Y);
     if (d > 3.0f) s_DoorArmed = true;
     if (s_DoorArmed && d < 1.5f && fabsf(p.z - DOOR_Z) < 2.0f && onFoot && !Menu::m_Visible)

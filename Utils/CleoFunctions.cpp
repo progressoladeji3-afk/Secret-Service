@@ -66,6 +66,8 @@ static DEFOPCODE(0247, REQUEST_MODEL, i);
 static DEFOPCODE(0248, HAS_MODEL_LOADED, i);
 static DEFOPCODE(0249, MARK_MODEL_AS_NO_LONGER_NEEDED, i);
 static DEFOPCODE(0107, CREATE_OBJECT, ifffv);
+static DEFOPCODE(029B, CREATE_OBJECT_NO_OFFSET, ifffv);
+static DEFOPCODE(0566, SET_OBJECT_AREA_VISIBLE, ii);
 static DEFOPCODE(0108, DELETE_OBJECT, i);
 static DEFOPCODE(0177, SET_OBJECT_HEADING, if);
 static DEFOPCODE(01BC, SET_OBJECT_COORDINATES, ifff);
@@ -464,4 +466,18 @@ void CleoFunctions::TELEPORT(int handle, float x, float y, float z, float headin
     sautils->ScriptCommand(&scm_LOAD_SCENE, x, y, z);
     sautils->ScriptCommand(&scm_SET_CHAR_COORDINATES, handle, x, y, z);
     sautils->ScriptCommand(&scm_SET_CHAR_HEADING, handle, heading);
+}
+
+int CleoFunctions::CREATE_OBJECT_AT(int model, float x, float y, float z, float heading)
+{
+    if (!sautils) return 0;
+    int object = 0;
+    sautils->ScriptCommand(&scm_CREATE_OBJECT_NO_OFFSET, model, x, y, z, &object);
+    if (object) sautils->ScriptCommand(&scm_SET_OBJECT_HEADING, object, heading);
+    return object;
+}
+
+void CleoFunctions::SET_OBJECT_AREA(int object, int area)
+{
+    if (OBJECT_EXISTS(object)) sautils->ScriptCommand(&scm_SET_OBJECT_AREA_VISIBLE, object, area);
 }

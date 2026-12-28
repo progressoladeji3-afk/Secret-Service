@@ -1,4 +1,5 @@
 #include "SecretServiceHQ.h"
+#include "Compound.h"
 #include "Mod.h"
 #include "AgentProfile.h"
 #include "Menu/Menu.h"
@@ -36,6 +37,7 @@ void SecretServiceHQ::Init()
 {
     Log::Info("SecretServiceHQ::Init()");
     m_Initialized = true;
+    Compound::Door(m_HQPosition.x, m_HQPosition.y, m_HQPosition.z);
     m_MarkerHandle = 0;
     m_SphereHandle = 0;
     m_DutyPickup = 0;
@@ -159,7 +161,7 @@ void SecretServiceHQ::CreateMarker()
             m_MarkerHandle = h;
     }
 
-    Log::Info("HQ at City Hall: " +
+    Log::Info("HQ door: " +
               std::to_string(m_HQPosition.x) + ", " +
               std::to_string(m_HQPosition.y) + ", " +
               std::to_string(m_HQPosition.z) +
@@ -256,6 +258,13 @@ void SecretServiceHQ::RemoveMarker()
         m_MarkerHandle = 0;
     }
     DestroyDutyPickup();
+}
+
+void SecretServiceHQ::MoveMarker()
+{
+    RemoveMarker();
+    Compound::Door(m_HQPosition.x, m_HQPosition.y, m_HQPosition.z);
+    CreateMarker();
 }
 
 // "Near HQ" now means standing at the reception desk inside; the door only lets CJ in
