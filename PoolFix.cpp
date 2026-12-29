@@ -68,11 +68,11 @@ DECL_HOOK(void, PoolsInitialise)
 
 void PoolFix::Install(void* hGTASA)
 {
-    s_ColPool = (Pool**)aml->GetSym(hGTASA, "_ZN6CPools17ms_pColModelPoolE");
+    s_ColPool = (Pool**)aml->GetSym(hGTASA, "_ZN6CPools16ms_pColModelPoolE");
     void* init = (void*)aml->GetSym(hGTASA, "_ZN6CPools10InitialiseEv");
     if (!s_ColPool || !init)
     {
-        Log::Error("PoolFix: game symbols not found");
+        Log::Error(std::string("PoolFix: missing symbol:") + (s_ColPool ? "" : " pool") + (init ? "" : " initialise"));
         return;
     }
     HOOK(PoolsInitialise, init);
