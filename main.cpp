@@ -16,6 +16,7 @@
 #include "Menu/Draw.h"
 #include "Mod.h"
 #include "Compound.h"
+#include "PoolFix.h"
 #include "Utils/Input.h"
 #include "opcodes.h"
 
@@ -159,6 +160,7 @@ extern "C" void OnModLoad()
     if (!CTouchInterface_m_bTouchDown)
         SET_TO(CTouchInterface_m_bTouchDown, aml->GetSym(hGTASA, "_ZN15CTouchInterface12m_bTouchDownE"));
 
+    PoolFix::Install(hGTASA);
     Compound::SetModelTable((void**)aml->GetSym(hGTASA, "_ZN10CModelInfo16ms_modelInfoPtrsE"));
     SET_TO(pVehiclePool, aml->GetSym(hGTASA, "_ZN6CPools15ms_pVehiclePoolE"));
     SET_TO(pPedPool, aml->GetSym(hGTASA, "_ZN6CPools11ms_pPedPoolE"));

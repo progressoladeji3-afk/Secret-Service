@@ -10,6 +10,7 @@ LOCAL_SRC_FILES  := main.cpp \
                     Gestures.cpp \
                     Hq.cpp \
                     Compound.cpp \
+                    PoolFix.cpp \
                     Interior.cpp \
                     AgentProfile.cpp \
                     SecretServiceHQ.cpp \
