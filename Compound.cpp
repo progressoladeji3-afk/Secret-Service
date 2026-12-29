@@ -1,38 +1,26 @@
 #include "Compound.h"
 #include "Interior.h"
 #include "Mod.h"
-#include "SecretServiceHQ.h"
 #include "Menu/Menu.h"
 #include "Utils/CleoFunctions.h"
-#include "Utils/Config.h"
 #include "Utils/Log.h"
 
 #include <cmath>
-#include <cstdio>
 #include <string>
 
 // ids from data/maps/secretservice.ide
 static const int GROUNDS = 18631, BUILDING = 18632, WALL = 18633;
 
-// Santa Maria beach. An estimate: "Move HQ here" puts it exactly where wanted.
-static float s_X = 350.0f, s_Y = -1800.0f, s_Z = 4.0f, s_Heading = 180.0f;
+// Santa Maria beach. Must match data/maps/secretservice.ipl, which places
+// the grounds and the building; the game loads their collision itself.
+static const float s_X = 350.0f, s_Y = -1800.0f, s_Z = 4.0f, s_Heading = 180.0f;
 static void** s_Models = nullptr;
-static int s_Ground = 0, s_Building = 0, s_Wall = 0;
-static int s_Revision = 1;
+static int s_Wall = 0;
 static bool s_Warned = false;
-
-static std::string File() { return SSConfig::GetConfigFolder() + "/hq_site.ini"; }
 
 void Compound::Init()
 {
-    if (FILE* f = fopen(File().c_str(), "r"))
-    {
-        float x, y, z, h;
-        if (fscanf(f, "%f %f %f %f", &x, &y, &z, &h) == 4) { s_X = x; s_Y = y; s_Z = z; s_Heading = h; }
-        fclose(f);
-    }
-    Log::Info("Compound: gate at " + std::to_string(s_X) + " " + std::to_string(s_Y) + " " + std::to_string(s_Z) +
-              " heading " + std::to_string(s_Heading));
+    Log::Info("Compound: fixed on Santa Maria beach");
 }
 
 void Compound::SetModelTable(void** table) { s_Models = table; }
@@ -46,8 +34,8 @@ void Compound::World(float lx, float ly, float& x, float& y)
 
 float Compound::Floor() { return s_Z; }
 float Compound::Heading() { return s_Heading; }
-bool Compound::Built() { return s_Ground != 0; }
-int Compound::Revision() { return s_Revision; }
+bool Compound::Built() { return s_Models && s_Models[GROUNDS] && s_Models[BUILDING]; }
+int Compound::Revision() { return 1; }
 
 void Compound::Door(float& x, float& y, float& z)
 {
@@ -90,25 +78,7 @@ static void Remove(int& object)
 
 void Compound::MoveHere()
 {
-    const CVector p = CleoFunctions::GET_PLAYER_POSITION();
-    s_Heading = CleoFunctions::GET_PLAYER_HEADING(0);
-    const float r = s_Heading / 57.2958f;
-    // the gate goes ahead of CJ so that nothing lands on top of him
-    s_X = p.x - sinf(r) * 12.0f;
-    s_Y = p.y + cosf(r) * 12.0f;
-    s_Z = p.z - 0.5f; // half a metre above his feet
-    if (FILE* f = fopen(File().c_str(), "w"))
-    {
-        fprintf(f, "%f %f %f %f\n", s_X, s_Y, s_Z, s_Heading);
-        fclose(f);
-    }
-    Remove(s_Ground);
-    Remove(s_Building);
-    ++s_Revision;
-    SecretServiceHQ::MoveMarker();
-    Log::Info("Compound: moved to " + std::to_string(s_X) + " " + std::to_string(s_Y) + " " + std::to_string(s_Z) +
-              " heading " + std::to_string(s_Heading));
-    Menu::ShowNotification("Headquarters moved in front of you.", 4000);
+    Menu::ShowNotification("The headquarters is fixed on the beach. Go inside to set the reception.", 5000);
 }
 
 void Compound::Update(int dt)
@@ -134,16 +104,8 @@ void Compound::Update(int dt)
     }
     Remove(s_Wall);
 
-    float cx, cy;
-    World(0.0f, 36.0f, cx, cy);
-    const float d = sqrtf((p.x - cx) * (p.x - cx) + (p.y - cy) * (p.y - cy));
-    if (d > 340.0f)
-    {
-        Remove(s_Ground);
-        Remove(s_Building);
-        return;
-    }
-    if (d > 290.0f || !Installed(GROUNDS) || !Installed(BUILDING)) return;
-    if (!s_Ground && Loaded(GROUNDS)) s_Ground = Place(GROUNDS, s_X, s_Y, s_Z, s_Heading);
-    if (!s_Building && Loaded(BUILDING)) s_Building = Place(BUILDING, s_X, s_Y, s_Z, s_Heading);
+    // the rest is placed by the game; only warn if the files are missing
+    float x, y;
+    World(0.0f, 36.0f, x, y);
+    if (sqrtf((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)) < 200.0f && Installed(GROUNDS)) Installed(BUILDING);
 }
