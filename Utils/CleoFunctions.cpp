@@ -13,6 +13,7 @@ static DEFOPCODE(03BC, CREATE_SPHERE, ffffv);
 static DEFOPCODE(03BD, DESTROY_SPHERE, i);
 static DEFOPCODE(0167, CREATE_MARKER_AT, fffiiv);
 static DEFOPCODE(0164, DISABLE_MARKER, i);
+static DEFOPCODE(09B4, SET_CLOSEST_ENTRY_EXIT_FLAG, fffii);
 static DEFOPCODE(0A51, IS_WIDGET_PRESSED, i);
 
 // CJ clothes
@@ -157,6 +158,13 @@ void CleoFunctions::DISABLE_MARKER(int blip)
 {
     if (!sautils || blip == 0) return;
     sautils->ScriptCommand(&scm_DISABLE_MARKER, blip);
+}
+
+// 16384 is the game's "doorway usable" flag
+void CleoFunctions::DISABLE_ENTRY_EXIT(float x, float y, float radius)
+{
+    if (!sautils) return;
+    sautils->ScriptCommand(&scm_SET_CLOSEST_ENTRY_EXIT_FLAG, x, y, radius, 16384, 0);
 }
 
 bool CleoFunctions::IS_WIDGET_PRESSED(int widgetId)

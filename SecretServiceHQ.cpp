@@ -12,7 +12,7 @@
 #include "Interior.h"
 
 bool SecretServiceHQ::m_Initialized = false;
-Vec3 SecretServiceHQ::m_HQPosition = { 1481.0f, -1771.0f, 18.8f };
+Vec3 SecretServiceHQ::m_HQPosition = { 0.0f, 0.0f, 0.0f };
 int SecretServiceHQ::m_MarkerHandle = 0;
 int SecretServiceHQ::m_SphereHandle = 0;
 int SecretServiceHQ::m_DutyPickup = 0;

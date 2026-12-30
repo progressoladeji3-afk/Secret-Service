@@ -11,6 +11,7 @@ LOCAL_SRC_FILES  := main.cpp \
                     Hq.cpp \
                     Compound.cpp \
                     PoolFix.cpp \
+                    Site.cpp \
                     Interior.cpp \
                     AgentProfile.cpp \
                     SecretServiceHQ.cpp \

@@ -64,3 +64,6 @@ Reference: Danilo1301 GTASA_libModPolicia 1.6.2-style core + MenuVSL symbol path
 
        IDE DATA\MAPS\SECRETSERVICE.IDE
        IPL DATA\MAPS\SECRETSERVICE.IPL
+
+The compound stands on the Lil' Probe'Inn lot in Las Venturas. The mod hides the inn and its sign.
+Copy `cleo/SecretService.fxt` to the CLEO folder as well.

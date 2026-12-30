@@ -56,6 +56,7 @@ public:
     static void DESTROY_SPHERE(int sphere);
     static int  CREATE_MARKER_AT(float x, float y, float z, int color, int display);
     static void DISABLE_MARKER(int blip);
+    static void DISABLE_ENTRY_EXIT(float x, float y, float radius);
 
     static bool IS_WIDGET_PRESSED(int widgetId);
 

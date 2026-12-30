@@ -11,16 +11,19 @@
 // ids from data/maps/secretservice.ide
 static const int GROUNDS = 18631, BUILDING = 18632, WALL = 18633;
 
-// Santa Maria beach. Must match data/maps/secretservice.ipl, which places
-// the grounds and the building; the game loads their collision itself.
-static const float s_X = 350.0f, s_Y = -1800.0f, s_Z = 4.0f, s_Heading = 180.0f;
+// The old Lil' Probe'Inn lot in Las Venturas, gate facing east to the road.
+// Must match data/maps/secretservice.ipl, which places the grounds and the
+// building; the game loads their collision itself. The models are built at
+// SCALE of the local frame used by the rest of the code.
+static const float s_X = -72.0f, s_Y = 1379.0f, s_Z = 9.35f, s_Heading = 90.0f;
+static const float SCALE = 0.65f;
 static void** s_Models = nullptr;
 static int s_Wall = 0;
 static bool s_Warned = false;
 
 void Compound::Init()
 {
-    Log::Info("Compound: fixed on Santa Maria beach");
+    Log::Info("Compound: fixed at the Las Venturas lot");
 }
 
 void Compound::SetModelTable(void** table) { s_Models = table; }
@@ -28,6 +31,8 @@ void Compound::SetModelTable(void** table) { s_Models = table; }
 void Compound::World(float lx, float ly, float& x, float& y)
 {
     const float r = s_Heading / 57.2958f;
+    lx *= SCALE;
+    ly *= SCALE;
     x = s_X + cosf(r) * lx - sinf(r) * ly;
     y = s_Y + sinf(r) * lx + cosf(r) * ly;
 }
@@ -78,7 +83,7 @@ static void Remove(int& object)
 
 void Compound::MoveHere()
 {
-    Menu::ShowNotification("The headquarters is fixed on the beach. Go inside to set the reception.", 5000);
+    Menu::ShowNotification("The headquarters is fixed in Las Venturas. Go inside to set the reception.", 5000);
 }
 
 void Compound::Update(int dt)

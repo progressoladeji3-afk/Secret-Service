@@ -17,6 +17,7 @@
 #include "Mod.h"
 #include "Compound.h"
 #include "PoolFix.h"
+#include "Site.h"
 #include "Utils/Input.h"
 #include "opcodes.h"
 
@@ -161,6 +162,7 @@ extern "C" void OnModLoad()
         SET_TO(CTouchInterface_m_bTouchDown, aml->GetSym(hGTASA, "_ZN15CTouchInterface12m_bTouchDownE"));
 
     PoolFix::Install(hGTASA);
+    Site::Install(hGTASA);
     Compound::SetModelTable((void**)aml->GetSym(hGTASA, "_ZN10CModelInfo16ms_modelInfoPtrsE"));
     SET_TO(pVehiclePool, aml->GetSym(hGTASA, "_ZN6CPools15ms_pVehiclePoolE"));
     SET_TO(pPedPool, aml->GetSym(hGTASA, "_ZN6CPools11ms_pPedPoolE"));
@@ -203,7 +205,7 @@ extern "C" void OnModLoad()
 
     Log::Info("Load() END - SECRET SERVICE v0.2.0 ready");
     if (g_menuVSL)
-        Log::Info("Go to the beach headquarters marker — MenuVSL recruitment window will open.");
+        Log::Info("Go to the Las Venturas headquarters marker — MenuVSL recruitment window will open.");
     else
         Log::Info("Install MenuVSL, then retest for elegant menu.");
 }
