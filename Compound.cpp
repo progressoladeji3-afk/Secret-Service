@@ -1,6 +1,7 @@
 #include "Compound.h"
 #include "Interior.h"
 #include "Mod.h"
+#include "Team.h"
 #include "Menu/Menu.h"
 #include "Utils/CleoFunctions.h"
 #include "Utils/Log.h"
@@ -9,13 +10,13 @@
 #include <string>
 
 // ids from data/maps/secretservice.ide
-static const int GROUNDS = 18631, BUILDING = 18632, WALL = 18633;
+static const int GROUNDS = 18631, BUILDING = 18632, WALL = 18633, GATE = 18634;
 
 // The old Lil' Probe'Inn lot in Las Venturas, gate facing east to the road.
 // Must match data/maps/secretservice.ipl, which places the grounds and the
 // building; the game loads their collision itself. The models are built at
 // SCALE of the local frame used by the rest of the code.
-static const float s_X = -72.0f, s_Y = 1379.0f, s_Z = 9.35f, s_Heading = 90.0f;
+static const float s_X = -86.0f, s_Y = 1379.0f, s_Z = 9.35f, s_Heading = 90.0f;
 static const float SCALE = 0.65f;
 static void** s_Models = nullptr;
 static int s_Wall = 0;
@@ -86,8 +87,67 @@ void Compound::MoveHere()
     Menu::ShowNotification("The headquarters is fixed in Las Venturas. Go inside to set the reception.", 5000);
 }
 
+// The sensor gate: two sliding leaves that open for CJ or any agent nearby
+static const float LEAF_X = 3.1f, LEAF_Y = 1.15f, SLIDE = 6.0f; // local frame
+static const float OPEN_AT = 11.0f, CLOSE_AT = 12.5f;           // metres from the gate
+static const float SPEED = 1.25f;                               // full travel per second
+static int s_Leaves[2] = { 0, 0 };
+static float s_Open = 0.0f;                                     // 0 closed, 1 open
+static bool s_WantOpen = false;
+
+static void PlaceLeaf(int i)
+{
+    float x, y;
+    Compound::World((i ? 1.0f : -1.0f) * (LEAF_X + SLIDE * s_Open), LEAF_Y, x, y);
+    CleoFunctions::SET_OBJECT_COORDINATES(s_Leaves[i], x, y, s_Z);
+}
+
+static void UpdateGate(int dt)
+{
+    static int sense = 0;
+    static bool near = false;
+    if ((sense += dt) >= 150)
+    {
+        sense = 0;
+        float x, y;
+        Compound::World(0.0f, 0.0f, x, y);
+        const CVector p = CleoFunctions::GET_PLAYER_POSITION();
+        const float d = sqrtf((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y));
+        near = !Interior::Inside() && Compound::Built() && d < 150.0f;
+        const float range = s_WantOpen ? CLOSE_AT : OPEN_AT;
+        s_WantOpen = near && (d < range || Team::AgentNear(x, y, range));
+    }
+
+    if (!near)
+    {
+        Remove(s_Leaves[0]);
+        Remove(s_Leaves[1]);
+        s_Open = 0.0f;
+        return;
+    }
+
+    const float before = s_Open;
+    s_Open += (s_WantOpen ? 1.0f : -1.0f) * SPEED * (dt > 100 ? 100 : dt) / 1000.0f;
+    s_Open = s_Open < 0.0f ? 0.0f : s_Open > 1.0f ? 1.0f : s_Open;
+
+    for (int i = 0; i < 2; ++i)
+    {
+        if (s_Leaves[i] && !CleoFunctions::OBJECT_EXISTS(s_Leaves[i])) s_Leaves[i] = 0;
+        if (!s_Leaves[i])
+        {
+            if (!Installed(GATE) || !Loaded(GATE)) return;
+            float x, y;
+            Compound::World((i ? 1.0f : -1.0f) * (LEAF_X + SLIDE * s_Open), LEAF_Y, x, y);
+            s_Leaves[i] = Place(GATE, x, y, s_Z, s_Heading);
+        }
+        else if (s_Open != before) PlaceLeaf(i);
+    }
+}
+
 void Compound::Update(int dt)
 {
+    if (Mod::m_HasCleoInitialized && CleoFunctions::PLAYER_DEFINED(0)) UpdateGate(dt);
+
     static int wait = 0;
     if (!Mod::m_HasCleoInitialized || (wait += dt) < 400 || !CleoFunctions::PLAYER_DEFINED(0)) return;
     wait = 0;

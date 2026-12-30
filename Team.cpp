@@ -40,8 +40,8 @@ static Member HQ_MEMBERS[] = {
 };
 // Posts in the compound: x, y, facing (see Compound.h)
 static const float HQ_POSTS[6][3] = {
-    {  -4.5f,  3.0f, 180.0f }, // gate, facing out
-    {   4.5f,  3.0f, 180.0f },
+    {  -4.5f, 22.0f, 180.0f }, // drive, facing the gate
+    {   4.5f, 22.0f, 180.0f },
     {  -4.0f, 24.0f, 270.0f }, // drive
     {   4.0f, 42.0f, 180.0f }, // by the door
     { -19.0f, 24.0f,  90.0f }, // parking yard
@@ -603,4 +603,15 @@ void Team::Draw()
         button(talk, "~w~TALK");
         if (s_Civilian && Mod::m_IsAgent) button(move, "~w~MOVE ALONG");
     }
+}
+
+bool Team::AgentNear(float x, float y, float range)
+{
+    if (!s_HQ.spawned) return false;
+    for (int i = 0; i < s_HQ.count; ++i)
+    {
+        float ax, ay, az;
+        if (Position(s_HQ.members[i], ax, ay, az) && Distance(x, y, ax, ay) < range) return true;
+    }
+    return false;
 }

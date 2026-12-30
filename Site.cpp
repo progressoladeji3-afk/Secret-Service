@@ -15,35 +15,83 @@ namespace
     // the start of the game's CPool
     struct Pool { uint8_t* objects; uint8_t* flags; int size; };
 
-    const int BUILDING_BYTES = 0x38;
-    const int FLAGS_OFFSET = 0x1C, MODEL_OFFSET = 0x22;
+    const int ENTITY_BYTES = 0x38; // buildings and dummy objects alike
+    const int MATRIX_OFFSET = 0x14, FLAGS_OFFSET = 0x1C, MODEL_OFFSET = 0x22;
     const uint32_t USES_COLLISION = 1u << 0, IS_VISIBLE = 1u << 7;
-    const int INN = 16146, SAUCER_SIGN = 16778;
+    const int HQ_GROUNDS = 18631;
+
+    // Everything the game places on the Probe'Inn lot (countn2 map stream)
+    struct Old { int model; float x, y, z; };
+    const Old OLD[] = {
+        { 16146,  -97.23f, 1373.2f, 12.4f }, // the inn
+        { 16778,  -79.94f, 1385.6f,  9.0f }, // saucer sign
+        {  1468, -104.20f, 1376.5f, 10.5f }, // fences
+        {  1468, -102.00f, 1364.4f, 10.5f },
+        {  1468, -105.10f, 1366.5f, 10.5f },
+        {  1493,  -89.90f, 1377.4f,  9.5f }, // door
+    };
 
     Pool** s_Buildings = nullptr;
+    Pool** s_Dummies = nullptr;
+    void (*s_WorldRemove)(void*) = nullptr;
     uint8_t* s_Blips = nullptr;
     uint8_t* s_Spheres = nullptr;
 
-    void HideInn()
+    bool OnTheLot(int model, const float* p)
     {
-        Pool* pool = s_Buildings ? *s_Buildings : nullptr;
-        if (!pool || !pool->objects || !pool->flags || pool->size <= 0 || pool->size > 100000) return;
+        for (const Old& old : OLD)
+            if (model == old.model && fabsf(p[0] - old.x) < 2.0f && fabsf(p[1] - old.y) < 2.0f) return true;
+        return false;
+    }
 
-        int hidden = 0;
+    // Takes the old pieces out of the world. hqSeen: our grounds are in this pool
+    int Clear(Pool** holder, bool remove, bool* hqSeen)
+    {
+        Pool* pool = holder ? *holder : nullptr;
+        if (!pool || !pool->objects || !pool->flags || pool->size <= 0 || pool->size > 100000) return 0;
+
+        int cleared = 0;
         for (int i = 0; i < pool->size; ++i)
         {
             if (pool->flags[i] & 0x80) continue; // empty slot
-            uint8_t* building = pool->objects + i * BUILDING_BYTES;
-            const int model = *(uint16_t*)(building + MODEL_OFFSET);
-            if (model != INN && model != SAUCER_SIGN) continue;
-            uint32_t& flags = *(uint32_t*)(building + FLAGS_OFFSET);
-            if (flags & (USES_COLLISION | IS_VISIBLE))
-            {
-                flags &= ~(USES_COLLISION | IS_VISIBLE);
-                ++hidden;
-            }
+            uint8_t* entity = pool->objects + i * ENTITY_BYTES;
+            const int model = *(uint16_t*)(entity + MODEL_OFFSET);
+            if (model == HQ_GROUNDS && hqSeen) *hqSeen = true;
+            if (!remove) continue;
+            uint32_t& flags = *(uint32_t*)(entity + FLAGS_OFFSET);
+            if (!(flags & (USES_COLLISION | IS_VISIBLE))) continue;
+            uint8_t* matrix = *(uint8_t**)(entity + MATRIX_OFFSET);
+            const float* position = (const float*)(matrix ? matrix + 0x30 : entity + 4);
+            if (!OnTheLot(model, position)) continue;
+            flags &= ~(USES_COLLISION | IS_VISIBLE);
+            if (s_WorldRemove) s_WorldRemove(entity);
+            ++cleared;
         }
-        if (hidden) Log::Info("Site: hid " + std::to_string(hidden) + " inn buildings");
+        return cleared;
+    }
+
+    void ClearLot()
+    {
+        bool hq = false;
+        Clear(s_Buildings, false, &hq);
+        // keep the inn if the headquarters files are not installed
+        if (!hq && !Compound::Built()) return;
+
+        const int buildings = Clear(s_Buildings, true, nullptr);
+        const int dummies = Clear(s_Dummies, true, nullptr);
+        if (buildings || dummies)
+            Log::Info("Site: cleared the lot, buildings " + std::to_string(buildings) +
+                      ", objects " + std::to_string(dummies));
+
+        // the game's own way of hiding map objects; it also covers ones already spawned
+        static bool reported = false;
+        for (const Old& old : OLD)
+            CleoFunctions::HIDE_MAP_OBJECT(old.x, old.y, old.z, 2.0f, old.model);
+        if (!reported)
+        {
+            reported = true;
+            Log::Info("Site: old pieces hidden by script command");
+        }
     }
 
     bool OldSite(const float* p)
@@ -79,7 +127,11 @@ void Site::Install(void* hGTASA)
     s_Buildings = (Pool**)aml->GetSym(hGTASA, "_ZN6CPools16ms_pBuildingPoolE");
     s_Blips = (uint8_t*)aml->GetSym(hGTASA, "_ZN6CRadar13ms_RadarTraceE");
     s_Spheres = (uint8_t*)aml->GetSym(hGTASA, "_ZN11CTheScripts17ScriptSphereArrayE");
+    s_Dummies = (Pool**)aml->GetSym(hGTASA, "_ZN6CPools13ms_pDummyPoolE");
+    s_WorldRemove = (void (*)(void*))aml->GetSym(hGTASA, "_ZN6CWorld6RemoveEP7CEntity");
     if (!s_Buildings) Log::Error("Site: missing symbol: building pool");
+    if (!s_Dummies) Log::Error("Site: missing symbol: dummy pool");
+    if (!s_WorldRemove) Log::Error("Site: missing symbol: world remove");
     if (!s_Blips) Log::Error("Site: missing symbol: radar");
     if (!s_Spheres) Log::Error("Site: missing symbol: spheres");
 }
@@ -101,6 +153,5 @@ void Site::Update(int dt)
     }
 
     const CVector p = CleoFunctions::GET_PLAYER_POSITION();
-    // keep the inn if the headquarters files are not installed
-    if (Compound::Built() && fabsf(p.x + 90.0f) < 500.0f && fabsf(p.y - 1378.0f) < 500.0f) HideInn();
+    if (fabsf(p.x + 90.0f) < 250.0f && fabsf(p.y - 1378.0f) < 250.0f) ClearLot();
 }

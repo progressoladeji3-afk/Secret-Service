@@ -72,6 +72,7 @@ static DEFOPCODE(0566, SET_OBJECT_AREA_VISIBLE, ii);
 static DEFOPCODE(0108, DELETE_OBJECT, i);
 static DEFOPCODE(0177, SET_OBJECT_HEADING, if);
 static DEFOPCODE(01BC, SET_OBJECT_COORDINATES, ifff);
+static DEFOPCODE(0363, SET_VISIBILITY_OF_CLOSEST_OBJECT_OF_TYPE, ffffii);
 static DEFOPCODE(04D9, FREEZE_OBJECT_POSITION, ib);
 
 // Pickups (Danilo ModPolicia duty style)
@@ -483,6 +484,11 @@ int CleoFunctions::CREATE_OBJECT_AT(int model, float x, float y, float z, float 
     sautils->ScriptCommand(&scm_CREATE_OBJECT_NO_OFFSET, model, x, y, z, &object);
     if (object) sautils->ScriptCommand(&scm_SET_OBJECT_HEADING, object, heading);
     return object;
+}
+
+void CleoFunctions::HIDE_MAP_OBJECT(float x, float y, float z, float radius, int model)
+{
+    if (sautils) sautils->ScriptCommand(&scm_SET_VISIBILITY_OF_CLOSEST_OBJECT_OF_TYPE, x, y, z, radius, model, 0);
 }
 
 void CleoFunctions::SET_OBJECT_AREA(int object, int area)
