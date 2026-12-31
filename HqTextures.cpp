@@ -24,7 +24,6 @@ extern void* g_menuVSL;
             ".popsection\n");                                       \
     extern "C" const unsigned char name##_begin[], name##_end[];
 
-SSQ_PICTURE(ssq_facade)
 SSQ_PICTURE(ssq_panel)
 SSQ_PICTURE(ssq_sign)
 SSQ_PICTURE(ssq_stone)
@@ -35,6 +34,12 @@ SSQ_PICTURE(ssq_leaf)
 SSQ_PICTURE(ssq_bark)
 SSQ_PICTURE(ssq_usflag)
 SSQ_PICTURE(ssq_ssflag)
+SSQ_PICTURE(ssq_window)
+SSQ_PICTURE(ssq_doors)
+SSQ_PICTURE(ssq_pilaster)
+SSQ_PICTURE(ssq_granite)
+SSQ_PICTURE(ssq_frond)
+SSQ_PICTURE(ssq_shrub)
 
 namespace
 {
@@ -42,7 +47,6 @@ namespace
 
 #define SSQ_ENTRY(name) { #name, name##_begin, name##_end, nullptr, false }
     Picture s_Pictures[] = {
-        SSQ_ENTRY(ssq_facade),
         SSQ_ENTRY(ssq_panel),
         SSQ_ENTRY(ssq_sign),
         SSQ_ENTRY(ssq_stone),
@@ -53,6 +57,12 @@ namespace
         SSQ_ENTRY(ssq_bark),
         SSQ_ENTRY(ssq_usflag),
         SSQ_ENTRY(ssq_ssflag),
+        SSQ_ENTRY(ssq_window),
+        SSQ_ENTRY(ssq_doors),
+        SSQ_ENTRY(ssq_pilaster),
+        SSQ_ENTRY(ssq_granite),
+        SSQ_ENTRY(ssq_frond),
+        SSQ_ENTRY(ssq_shrub),
     };
 
     void* Load(Picture& p)
@@ -66,13 +76,11 @@ namespace
         const std::string path = folder + p.name + ".png";
 
         const size_t size = p.end - p.begin;
-        struct stat st;
-        if (stat(path.c_str(), &st) != 0 || (size_t)st.st_size != size)
-            if (FILE* f = fopen(path.c_str(), "wb"))
-            {
-                fwrite(p.begin, 1, size, f);
-                fclose(f);
-            }
+        if (FILE* f = fopen(path.c_str(), "wb")) // always fresh: the mod may have been updated
+        {
+            fwrite(p.begin, 1, size, f);
+            fclose(f);
+        }
 
         void* texture = menu->LoadRwTextureFromFile(path, p.name, true);
         if (!texture)

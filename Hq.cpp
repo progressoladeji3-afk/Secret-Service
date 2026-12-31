@@ -20,14 +20,11 @@ static Item s_Items[] = {
     { -37.0f, 12.0f, -90.0f, 490, 0 }, // field agent SUV
     { -37.0f, 17.0f, -90.0f, 490, 0 },
     { -37.0f, 32.0f, -90.0f, 427, 0 }, // armoured response
-    {  24.0f, 12.0f,  90.0f, 426, 0 }, // unmarked sedans
-    {  24.0f, 17.0f,  90.0f, 426, 0 },
-    {  24.0f, 27.0f,  90.0f, 409, 0 }, // limousine
-    {  37.0f, 12.0f,  90.0f, 482, 0 }, // support van
-    {  37.0f, 22.0f,  90.0f, 528, 0 }, // tactical truck
-    {  24.0f, 37.0f,  90.0f, 523, 0 }, // motorcycles
-    {  24.0f, 34.0f,  90.0f, 523, 0 },
-    {  38.0f, 52.0f, 180.0f, 487, 0 }, // helicopter on the pad
+    {  24.0f, 12.0f,  90.0f, 599, 0 }, // four service SUVs
+    {  24.0f, 17.0f,  90.0f, 599, 0 },
+    {  24.0f, 22.0f,  90.0f, 599, 0 },
+    {  24.0f, 27.0f,  90.0f, 599, 0 },
+    { -21.7f, 60.0f, 180.0f, 487, 0 }, // helicopter on the roof pad
 };
 static int s_Revision = 0;
 
@@ -74,7 +71,8 @@ void Hq::Update(int dt)
 
         CleoFunctions::REQUEST_MODEL(it.model);
         if (!CleoFunctions::HAS_MODEL_LOADED(it.model)) continue;
-        it.handle = CleoFunctions::CREATE_PARKED_CAR(it.model, x, y, Compound::Floor() + 0.3f,
+        const float up = it.model == 487 ? 8.7f : 0.0f; // the roof pad
+        it.handle = CleoFunctions::CREATE_PARKED_CAR(it.model, x, y, Compound::Floor() + up + 0.3f,
                                                      Compound::Heading() + it.heading);
         CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(it.model);
         made = true;
