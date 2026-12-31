@@ -57,7 +57,7 @@ Reference: Danilo1301 GTASA_libModPolicia 1.6.2-style core + MenuVSL symbol path
 
 ## Headquarters files (`assets/hq`)
 
-1. Import `sshqground.dff`, `sshqbuild.dff`, `sshqwall.dff` and `sshq.col` into `gta3.img`.
+1. Import every `.dff` and `sshq.col` from `assets/hq` into `gta3.img`.
 2. Copy `secretservice.ide` and `secretservice.ipl` to `data/maps/`.
 3. In `data/gta.dat`, add the first line after the other `IDE` lines and the
    second after the other `IPL` lines. Do not add a `COLFILE` line: it crashes the game.

@@ -6,4 +6,5 @@ class HqTextures
 {
 public:
     static void Install(void* hGTASA);
+    static int RadarIcon(); // sprite number showing our badge, 0 if unavailable
 };

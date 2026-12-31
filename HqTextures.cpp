@@ -40,6 +40,34 @@ SSQ_PICTURE(ssq_pilaster)
 SSQ_PICTURE(ssq_granite)
 SSQ_PICTURE(ssq_frond)
 SSQ_PICTURE(ssq_shrub)
+SSQ_PICTURE(ssq_lobby)
+SSQ_PICTURE(ssq_marble)
+SSQ_PICTURE(ssq_dmarble)
+SSQ_PICTURE(ssq_wall)
+SSQ_PICTURE(ssq_ceil)
+SSQ_PICTURE(ssq_wood)
+SSQ_PICTURE(ssq_leather)
+SSQ_PICTURE(ssq_mat)
+SSQ_PICTURE(ssq_logo)
+SSQ_PICTURE(ssq_radar)
+SSQ_PICTURE(ssq_screen)
+SSQ_PICTURE(ssq_rack)
+SSQ_PICTURE(ssq_glass)
+SSQ_PICTURE(ssq_vwall)
+SSQ_PICTURE(ssq_maps)
+SSQ_PICTURE(ssq_fridge)
+SSQ_PICTURE(ssq_city)
+SSQ_PICTURE(ssq_boards)
+SSQ_PICTURE(ssq_t_hq)
+SSQ_PICTURE(ssq_t_ops)
+SSQ_PICTURE(ssq_t_brief)
+SSQ_PICTURE(ssq_t_train)
+SSQ_PICTURE(ssq_t_evid)
+SSQ_PICTURE(ssq_t_data)
+SSQ_PICTURE(ssq_t_cant)
+SSQ_PICTURE(ssq_t_dir)
+SSQ_PICTURE(ssq_t_comms)
+SSQ_PICTURE(ssq_t_admin)
 
 namespace
 {
@@ -63,6 +91,34 @@ namespace
         SSQ_ENTRY(ssq_granite),
         SSQ_ENTRY(ssq_frond),
         SSQ_ENTRY(ssq_shrub),
+        SSQ_ENTRY(ssq_lobby),
+        SSQ_ENTRY(ssq_marble),
+        SSQ_ENTRY(ssq_dmarble),
+        SSQ_ENTRY(ssq_wall),
+        SSQ_ENTRY(ssq_ceil),
+        SSQ_ENTRY(ssq_wood),
+        SSQ_ENTRY(ssq_leather),
+        SSQ_ENTRY(ssq_mat),
+        SSQ_ENTRY(ssq_logo),
+        SSQ_ENTRY(ssq_radar),
+        SSQ_ENTRY(ssq_screen),
+        SSQ_ENTRY(ssq_rack),
+        SSQ_ENTRY(ssq_glass),
+        SSQ_ENTRY(ssq_vwall),
+        SSQ_ENTRY(ssq_maps),
+        SSQ_ENTRY(ssq_fridge),
+        SSQ_ENTRY(ssq_city),
+        SSQ_ENTRY(ssq_boards),
+        SSQ_ENTRY(ssq_t_hq),
+        SSQ_ENTRY(ssq_t_ops),
+        SSQ_ENTRY(ssq_t_brief),
+        SSQ_ENTRY(ssq_t_train),
+        SSQ_ENTRY(ssq_t_evid),
+        SSQ_ENTRY(ssq_t_data),
+        SSQ_ENTRY(ssq_t_cant),
+        SSQ_ENTRY(ssq_t_dir),
+        SSQ_ENTRY(ssq_t_comms),
+        SSQ_ENTRY(ssq_t_admin),
     };
 
     void* Load(Picture& p)
@@ -112,8 +168,27 @@ DECL_HOOK(void*, SsqTextureRead, const char* name, const char* mask)
     return SsqTextureRead(name, mask);
 }
 
+// the game's runway-light radar icon, unused while walking about, becomes our badge
+static const int RADAR_SLOT = 56;
+static void** s_RadarSprites = nullptr;
+
+int HqTextures::RadarIcon()
+{
+    if (!s_RadarSprites) return 0;
+    for (Picture& p : s_Pictures)
+    {
+        if (strcmp(p.name, "ssq_radar") != 0) continue;
+        if (!p.texture && !p.tried) p.texture = Load(p);
+        if (!p.texture) return 0;
+        s_RadarSprites[RADAR_SLOT] = p.texture;
+        return RADAR_SLOT;
+    }
+    return 0;
+}
+
 void HqTextures::Install(void* hGTASA)
 {
+    s_RadarSprites = (void**)aml->GetSym(hGTASA, "_ZN6CRadar16RadarBlipSpritesE");
     void* read = (void*)aml->GetSym(hGTASA, "_Z13RwTextureReadPKcS0_");
     if (!read)
     {

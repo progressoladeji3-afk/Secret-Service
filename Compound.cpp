@@ -10,7 +10,7 @@
 #include <string>
 
 // ids from data/maps/secretservice.ide
-static const int GROUNDS = 18631, BUILDING = 18632, WALL = 18633, GATE = 18634;
+static const int GROUNDS = 18631, BUILDING = 18632, GATE = 18634, DOOR = 18650;
 
 // The old Lil' Probe'Inn lot in Las Venturas, gate facing east to the road.
 // Must match data/maps/secretservice.ipl, which places the grounds and the
@@ -19,7 +19,6 @@ static const int GROUNDS = 18631, BUILDING = 18632, WALL = 18633, GATE = 18634;
 static const float s_X = -86.0f, s_Y = 1379.0f, s_Z = 9.35f, s_Heading = 90.0f;
 static const float SCALE = 0.65f;
 static void** s_Models = nullptr;
-static int s_Wall = 0;
 static bool s_Warned = false;
 
 void Compound::Init()
@@ -45,7 +44,7 @@ int Compound::Revision() { return 1; }
 
 void Compound::Door(float& x, float& y, float& z)
 {
-    World(0.0f, 45.2f, x, y);
+    World(0.0f, 46.6f, x, y);
     z = s_Z + 1.0f;
 }
 
@@ -84,7 +83,7 @@ static void Remove(int& object)
 
 void Compound::MoveHere()
 {
-    Menu::ShowNotification("The headquarters is fixed in Las Venturas. Go inside to set the reception.", 5000);
+    Menu::ShowNotification("The headquarters is fixed in Las Venturas.", 5000);
 }
 
 // The sensor gate: two sliding leaves that open for CJ or any agent nearby
@@ -144,33 +143,68 @@ static void UpdateGate(int dt)
     }
 }
 
-void Compound::Update(int dt)
+// The glass entrance doors, outside and inside: they part for CJ or any agent
+static const float GLASS_X = 1.6f, GLASS_Y = 47.75f, GLASS_SLIDE = 3.2f; // local frame
+struct Doors { int leaf[2]; float open; bool want; };
+static Doors s_Front = { { 0, 0 }, 0.0f, false }, s_Back = { { 0, 0 }, 0.0f, false };
+
+bool Compound::DoorOpen() { return s_Front.open > 0.7f; }
+
+static void Slide(Doors& d, int dt, bool present, bool inside)
 {
-    if (Mod::m_HasCleoInitialized && CleoFunctions::PLAYER_DEFINED(0)) UpdateGate(dt);
-
-    static int wait = 0;
-    if (!Mod::m_HasCleoInitialized || (wait += dt) < 400 || !CleoFunctions::PLAYER_DEFINED(0)) return;
-    wait = 0;
-
-    const CVector p = CleoFunctions::GET_PLAYER_POSITION();
-
-    // the wall behind the receptionist, only while CJ is inside
-    if (Interior::Inside())
+    if (!present)
     {
-        if (!s_Wall && Installed(WALL) && Loaded(WALL))
-        {
-            float x, y, z, h;
-            Interior::ReceptionistPoint(x, y, z, h);
-            const float r = h / 57.2958f;
-            s_Wall = Place(WALL, x + sinf(r) * 1.6f, y - cosf(r) * 1.6f, z, h + 180.0f);
-            if (s_Wall) CleoFunctions::SET_OBJECT_AREA(s_Wall, 3);
-        }
+        Remove(d.leaf[0]);
+        Remove(d.leaf[1]);
+        d.open = 0.0f;
         return;
     }
-    Remove(s_Wall);
+
+    float sx, sy;
+    if (inside) { sx = Interior::X; sy = Interior::Y + 0.5f; }
+    else Compound::World(0.0f, GLASS_Y - 0.75f, sx, sy);
+    const CVector p = CleoFunctions::GET_PLAYER_POSITION();
+    const float range = (inside ? 3.5f : 6.0f) + (d.want ? 0.8f : 0.0f);
+    d.want = sqrtf((p.x - sx) * (p.x - sx) + (p.y - sy) * (p.y - sy)) < range || Team::AgentNear(sx, sy, range);
+
+    d.open += (d.want ? 1.0f : -1.0f) * 1.6f * (dt > 100 ? 100 : dt) / 1000.0f;
+    d.open = d.open < 0.0f ? 0.0f : d.open > 1.0f ? 1.0f : d.open;
+
+    for (int i = 0; i < 2; ++i)
+    {
+        const float offset = (i ? 1.0f : -1.0f) * (GLASS_X + GLASS_SLIDE * d.open);
+        float x, y;
+        if (inside) { x = Interior::X + offset * SCALE; y = Interior::Y + 0.2f; }
+        else Compound::World(offset, GLASS_Y, x, y);
+        const float z = inside ? Interior::Z : s_Z;
+
+        if (d.leaf[i] && !CleoFunctions::OBJECT_EXISTS(d.leaf[i])) d.leaf[i] = 0;
+        if (!d.leaf[i])
+        {
+            if (!Installed(DOOR) || !Loaded(DOOR)) return;
+            d.leaf[i] = Place(DOOR, x, y, z, inside ? 0.0f : s_Heading);
+            if (inside && d.leaf[i]) CleoFunctions::SET_OBJECT_AREA(d.leaf[i], Interior::AREA);
+        }
+        else CleoFunctions::SET_OBJECT_COORDINATES(d.leaf[i], x, y, z);
+    }
+}
+
+void Compound::Update(int dt)
+{
+    if (!Mod::m_HasCleoInitialized || !CleoFunctions::PLAYER_DEFINED(0)) return;
+    UpdateGate(dt);
+
+    const CVector p = CleoFunctions::GET_PLAYER_POSITION();
+    float x, y;
+    World(0.0f, GLASS_Y, x, y);
+    const bool inside = Interior::Inside();
+    Slide(s_Front, dt, !inside && Built() && sqrtf((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)) < 120.0f, false);
+    Slide(s_Back, dt, inside, true);
 
     // the rest is placed by the game; only warn if the files are missing
-    float x, y;
+    static int wait = 0;
+    if ((wait += dt) < 400) return;
+    wait = 0;
     World(0.0f, 36.0f, x, y);
-    if (sqrtf((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)) < 200.0f && Installed(GROUNDS)) Installed(BUILDING);
+    if (!inside && sqrtf((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)) < 200.0f && Installed(GROUNDS)) Installed(BUILDING);
 }

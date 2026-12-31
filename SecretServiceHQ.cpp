@@ -10,6 +10,7 @@
 #include "Utils/Branding.h"
 #include "Team.h"
 #include "Interior.h"
+#include "HqTextures.h"
 
 bool SecretServiceHQ::m_Initialized = false;
 Vec3 SecretServiceHQ::m_HQPosition = { 0.0f, 0.0f, 0.0f };
@@ -66,7 +67,7 @@ void SecretServiceHQ::Update(int dt)
     if (!m_Initialized) return;
     if (!Mod::m_HasCleoInitialized) return;
 
-    if (m_MarkerHandle == 0 && m_SphereHandle == 0 && s_MarkerAttempts < 5)
+    if (m_MarkerHandle == 0 && s_MarkerAttempts < 5)
     {
         s_MarkerRetryTimer += dt;
         if (s_MarkerRetryTimer > 2500)
@@ -77,7 +78,13 @@ void SecretServiceHQ::Update(int dt)
         }
     }
 
-    UpdateDutyPickup(dt);
+    // the radar pictures are reloaded with a new game, so keep our badge in place
+    static int icon = 0;
+    if ((icon += dt) >= 1000)
+    {
+        icon = 0;
+        HqTextures::RadarIcon();
+    }
 
     m_PlayerNearHQ = IsPlayerNearHQ();
 
@@ -143,96 +150,14 @@ void SecretServiceHQ::Draw()
 
 void SecretServiceHQ::CreateMarker()
 {
-    if (m_SphereHandle == 0)
-    {
-        int h = CleoFunctions::CREATE_SPHERE(
-            m_HQPosition.x, m_HQPosition.y, m_HQPosition.z, 1.5f);
-        Log::Info("HQ sphere handle (raw): " + std::to_string(h));
-        if (h != 0)
-            m_SphereHandle = h;
-    }
+    if (m_MarkerHandle != 0) return;
 
-    if (m_MarkerHandle == 0)
-    {
-        int h = CleoFunctions::CREATE_MARKER_AT(
-            m_HQPosition.x, m_HQPosition.y, m_HQPosition.z, 5, 3);
-        Log::Info("HQ blip handle (raw): " + std::to_string(h));
-        if (h != 0)
-            m_MarkerHandle = h;
-    }
-
-    Log::Info("HQ door: " +
-              std::to_string(m_HQPosition.x) + ", " +
-              std::to_string(m_HQPosition.y) + ", " +
-              std::to_string(m_HQPosition.z) +
-              "  sphere=" + std::to_string(m_SphereHandle) +
-              "  blip=" + std::to_string(m_MarkerHandle));
-}
-
-void SecretServiceHQ::UpdateDutyPickup(int dt)
-{
-    if (!CleoFunctions::PLAYER_DEFINED(0))
-        return;
-
-    CVector playerPos = CleoFunctions::GET_PLAYER_POSITION();
-    float dist = CleoFunctions::DISTANCE_BETWEEN_POINTS(
-        playerPos.x, playerPos.y, playerPos.z,
-        m_HQPosition.x, m_HQPosition.y, m_HQPosition.z);
-
-    if (dist < 100.0f)
-    {
-        if (m_SphereHandle == 0)
-        {
-            m_SphereHandle = CleoFunctions::CREATE_SPHERE(
-                m_HQPosition.x, m_HQPosition.y, m_HQPosition.z, 1.5f);
-        }
-
-        if (m_DutyPickup == 0)
-        {
-            if (!s_PickupModelRequested)
-            {
-                CleoFunctions::REQUEST_MODEL(m_PickupModelId);
-                s_PickupModelRequested = true;
-                s_PickupRequestTimer = 0;
-                Log::Info("REQUEST_MODEL HQ pickup " + std::to_string(m_PickupModelId));
-            }
-
-            s_PickupRequestTimer += dt;
-            if (s_PickupRequestTimer > 300)
-            {
-                s_PickupRequestTimer = 0;
-                if (CleoFunctions::MODEL_AVAILABLE(m_PickupModelId))
-                {
-                    float px = m_HQPosition.x;
-                    float py = m_HQPosition.y;
-                    float pz = m_HQPosition.z + PICKUP_Z_OFFSET;
-
-                    m_DutyPickup = CleoFunctions::CREATE_PICKUP(
-                        m_PickupModelId, 6, px, py, pz);
-                    Log::Info("HQ pickup created model=" + std::to_string(m_PickupModelId) +
-                              " handle=" + std::to_string(m_DutyPickup));
-                    if (m_DutyPickup != 0)
-                        CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(m_PickupModelId);
-                    else
-                    {
-                        s_PickupModelRequested = false;
-                        CleoFunctions::REQUEST_MODEL(m_PickupModelId);
-                    }
-                }
-                else
-                    CleoFunctions::REQUEST_MODEL(m_PickupModelId);
-            }
-        }
-    }
-    else
-    {
-        if (m_DutyPickup != 0)
-        {
-            CleoFunctions::DESTROY_PICKUP(m_DutyPickup);
-            m_DutyPickup = 0;
-            s_PickupModelRequested = false;
-        }
-    }
+    // only our badge on the radar: the doors need no ring or pickup
+    const int icon = HqTextures::RadarIcon();
+    m_MarkerHandle = icon
+        ? CleoFunctions::CREATE_SPRITE_BLIP(m_HQPosition.x, m_HQPosition.y, m_HQPosition.z, icon)
+        : CleoFunctions::CREATE_MARKER_AT(m_HQPosition.x, m_HQPosition.y, m_HQPosition.z, 5, 3);
+    Log::Info("HQ blip handle " + std::to_string(m_MarkerHandle) + ", icon " + std::to_string(icon));
 }
 
 void SecretServiceHQ::DestroyDutyPickup()

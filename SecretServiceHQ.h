@@ -36,7 +36,6 @@ public:
     static void Draw();
 
     static void CreateMarker();
-    static void UpdateDutyPickup(int dt);
     static void DestroyDutyPickup();
     static void RemoveMarker();
     static void MoveMarker();   // after the headquarters moves

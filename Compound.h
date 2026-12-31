@@ -14,6 +14,7 @@ public:
     static float Floor();
     static float Heading();
     static void Door(float& x, float& y, float& z);
+    static bool DoorOpen();                    // the glass entrance stands open
     static bool Built();                       // the models are installed
     static int Revision();                     // constant: the site is fixed
 };

@@ -37,8 +37,7 @@ void Hq::PlaceNext()
         Menu::ShowNotification("Get out of the car first.", 3000);
         return;
     }
-    if (Interior::Inside()) Interior::PlaceReception();
-    else Compound::MoveHere();
+    Compound::MoveHere();
 }
 
 void Hq::Update(int dt)

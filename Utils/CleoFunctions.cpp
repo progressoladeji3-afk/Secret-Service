@@ -13,6 +13,9 @@ static DEFOPCODE(03BC, CREATE_SPHERE, ffffv);
 static DEFOPCODE(03BD, DESTROY_SPHERE, i);
 static DEFOPCODE(0167, CREATE_MARKER_AT, fffiiv);
 static DEFOPCODE(0164, DISABLE_MARKER, i);
+static DEFOPCODE(02A8, ADD_SPRITE_BLIP, fffiv);
+static DEFOPCODE(0226, GET_CHAR_HEALTH, iv);
+static DEFOPCODE(0223, SET_CHAR_HEALTH, ii);
 static DEFOPCODE(09B4, SET_CLOSEST_ENTRY_EXIT_FLAG, fffii);
 static DEFOPCODE(0A51, IS_WIDGET_PRESSED, i);
 
@@ -159,6 +162,26 @@ void CleoFunctions::DISABLE_MARKER(int blip)
 {
     if (!sautils || blip == 0) return;
     sautils->ScriptCommand(&scm_DISABLE_MARKER, blip);
+}
+
+int CleoFunctions::CREATE_SPRITE_BLIP(float x, float y, float z, int sprite)
+{
+    if (!sautils) return 0;
+    int blip = 0;
+    sautils->ScriptCommand(&scm_ADD_SPRITE_BLIP, x, y, z, sprite, &blip);
+    return blip;
+}
+
+int CleoFunctions::CHAR_HEALTH(int handle)
+{
+    int health = 100;
+    if (CHAR_ALIVE(handle)) sautils->ScriptCommand(&scm_GET_CHAR_HEALTH, handle, &health);
+    return health;
+}
+
+void CleoFunctions::SET_CHAR_HEALTH(int handle, int health)
+{
+    if (CHAR_ALIVE(handle)) sautils->ScriptCommand(&scm_SET_CHAR_HEALTH, handle, health);
 }
 
 // 16384 is the game's "doorway usable" flag

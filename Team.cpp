@@ -57,14 +57,14 @@ static Member SQUARE_MEMBERS[] = {
 };
 // Inside the lobby (positions from the middle of the room); the first is the desk
 static Member LOBBY_MEMBERS[] = {
-    { 150,  0.0f,  0.0f, 270.0f, true  },
-    { 166,  3.0f,  2.6f, 200.0f, false },
-    { 165,  3.0f, -2.6f, 340.0f, false },
-    { 163, -1.5f,  2.8f, 250.0f, false },
-    { 164,  6.0f,  2.4f, 110.0f, false },
+    { 150,  0.0f,  0.0f, 180.0f, true  },
+    { 166, -5.5f, -6.0f, 250.0f, false },
+    { 165,  5.5f, -6.0f, 110.0f, false },
+    { 163, -6.0f,  1.0f, 160.0f, false },
+    { 164,  6.0f,  1.5f, 200.0f, false },
 };
 static Site s_HQ = { 0.0f, 0.0f, 0.0f, HQ_MEMBERS, 6, false, 0 };
-static Site s_Lobby = { 368.0f, 173.8f, 1007.4f, LOBBY_MEMBERS, 5, false, 3 };
+static Site s_Lobby = { -86.0f, 1394.6f, 1500.0f, LOBBY_MEMBERS, 5, false, 3 };
 static Site s_Square = { 1479.0f, -1673.0f, 13.1f, SQUARE_MEMBERS, 6, false, 0 };
 
 static const char* CHAT[5][2] = {
@@ -422,7 +422,7 @@ void Team::Update(int dt)
     {
         float x, y, z, h;
         Interior::ReceptionistPoint(x, y, z, h);
-        s_Lobby.x = x; s_Lobby.y = y;
+        s_Lobby.x = x; s_Lobby.y = y; s_Lobby.z = z;
         LOBBY_MEMBERS[0].heading = h;
         lobbyHasAgents = Mod::m_IsAgent;
         Spawn(s_Lobby, Mod::m_IsAgent);

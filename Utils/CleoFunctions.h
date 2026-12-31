@@ -86,5 +86,8 @@ public:
     static void TELEPORT(int handle, float x, float y, float z, float heading);
     static int  CREATE_OBJECT_AT(int model, float x, float y, float z, float heading);
     static void SET_OBJECT_AREA(int object, int area);
+    static int  CHAR_HEALTH(int handle);
+    static void SET_CHAR_HEALTH(int handle, int health);
+    static int  CREATE_SPRITE_BLIP(float x, float y, float z, int sprite);
     static void HIDE_MAP_OBJECT(float x, float y, float z, float radius, int model);
 };
