@@ -3,20 +3,15 @@
 #include "Mod.h"
 #include "Menu/Menu.h"
 #include "Utils/CleoFunctions.h"
-#include "Utils/Log.h"
 
 #include <cmath>
 
-static const int ROOM_FIRST = 18640, ROOM_LAST = 18649, BADGE = 18651;
-static const float ARRIVE_Y = 4.5f;                       // local, just inside the doors
-static const float DESK_Y = 11.2f, RECEPTIONIST_Y = 15.6f;
+static const int BADGE = 18651;
+static const float FRONT = 30.0f, BACK = 44.0f, HALF = 21.0f; // the building
+static const float DESK = 37.2f, BEHIND_DESK = 40.0f;
 
-static bool s_DoorArmed = false, s_ExitArmed = false, s_Entered = false;
-static int s_Settle = 0;
 static int s_DeskSphere = 0, s_Badge = 0;
 static float s_Turn = 0.0f;
-
-static float Flat(float ax, float ay, float bx, float by) { return sqrtf((ax - bx) * (ax - bx) + (ay - by) * (ay - by)); }
 
 void Interior::Init() {}
 
@@ -24,34 +19,40 @@ bool Interior::Inside()
 {
     if (!CleoFunctions::PLAYER_DEFINED(0)) return false;
     const CVector p = CleoFunctions::GET_PLAYER_POSITION();
-    return p.z > Z - 50.0f && Flat(p.x, p.y, X, Y + 20.0f) < 70.0f;
+    float mx, my;
+    Compound::Local(p.x, p.y, mx, my);
+    const float up = p.z - Compound::Floor();
+    return fabsf(mx) < HALF && my > FRONT && my < BACK && up > -1.0f && up < 8.4f;
 }
 
 void Interior::ReceptionPoint(float& x, float& y, float& z)
 {
-    x = X; y = Y + DESK_Y; z = Z + 1.0f;
+    Compound::Spot(0.0f, DESK, x, y);
+    z = Compound::Floor() + 1.0f;
 }
 
 void Interior::ReceptionistPoint(float& x, float& y, float& z, float& heading)
 {
-    x = X; y = Y + RECEPTIONIST_Y; z = Z; heading = 180.0f;
+    Compound::Spot(0.0f, BEHIND_DESK, x, y);
+    z = Compound::Floor() + 0.06f;
+    heading = Compound::Heading() + 180.0f;
 }
 
-// Things CJ can use by walking up to them
+// Things CJ can use by walking up to them: metres across, metres back from the glass
 enum Use { MEAL, ARMOUR, PUNCH, DESK_MENU, RADIO, NOTE };
-struct Spot { float x, y, z; Use use; const char* text; bool inside; };
+struct Spot { float x, back; bool up; Use use; const char* text; bool inside; };
 static Spot s_Spots[] = {
-    {  27.8f, 16.2f, 0.0f, MEAL,      "Canteen: meal served, health restored.", false },
-    {  14.0f, 10.0f, 5.2f, ARMOUR,    "Training: body armour collected.", false },
-    {  13.0f, 17.2f, 5.2f, PUNCH,     "Training: working the bag.", false },
-    {  22.6f,  7.0f, 5.2f, PUNCH,     "Training: working the bag.", false },
-    { -18.0f,  4.7f, 5.2f, DESK_MENU, "Operations console.", false },
-    {   0.0f, 36.0f, 5.2f, DESK_MENU, "Briefing podium.", false },
-    {  32.0f,  5.1f, 5.2f, RADIO,     "Communications: radio check. All posts reading loud and clear.", false },
-    {  18.0f,  8.7f, 0.0f, NOTE,      "Data Center: systems secure. No intrusions found.", false },
-    { -32.0f,  7.9f, 0.0f, NOTE,      "Evidence Room: chain of custody logged.", false },
-    { -18.0f,  5.3f, 0.0f, NOTE,      "Administrative Offices: your file is up to date.", false },
-    { -32.0f, 10.0f, 5.2f, NOTE,      "Director's Office: the Director expects your best, Agent.", false },
+    {  19.0f,  5.0f, false, MEAL,      "Canteen: meal served, health restored.", false },
+    {   9.75f, 4.0f, true,  ARMOUR,    "Training: body armour collected.", false },
+    {  11.8f,  3.5f, true,  PUNCH,     "Training: working the bag.", false },
+    {  11.8f,  7.7f, true,  PUNCH,     "Training: working the bag.", false },
+    { -13.5f,  1.3f, true,  DESK_MENU, "Operations console.", false },
+    {  -8.5f,  6.8f, true,  DESK_MENU, "Briefing seats.", false },
+    {  17.25f, 8.0f, true,  RADIO,     "Communications: radio check. All posts reading loud and clear.", false },
+    {   9.75f, 4.0f, false, NOTE,      "Data Center: systems secure. No intrusions found.", false },
+    { -17.25f, 3.8f, false, NOTE,      "Evidence Room: chain of custody logged.", false },
+    {  -9.75f, 4.5f, false, NOTE,      "Administrative Offices: your file is up to date.", false },
+    { -18.5f,  4.4f, true,  NOTE,      "Director's Office: the Director expects your best, Agent.", false },
 };
 
 static void UseSpot(const Spot& s, int actor)
@@ -85,15 +86,15 @@ static void Clear()
 // the reception marker: a ring on the floor with our badge turning above it
 static void Marker(int dt)
 {
-    if (!s_DeskSphere)
-        s_DeskSphere = CleoFunctions::CREATE_SPHERE(Interior::X, Interior::Y + DESK_Y, Interior::Z, 1.2f);
+    float x, y;
+    Compound::Spot(0.0f, DESK, x, y);
+    if (!s_DeskSphere) s_DeskSphere = CleoFunctions::CREATE_SPHERE(x, y, Compound::Floor(), 1.2f);
     if (s_Badge && !CleoFunctions::OBJECT_EXISTS(s_Badge)) s_Badge = 0;
     if (!s_Badge)
     {
         CleoFunctions::REQUEST_MODEL(BADGE);
         if (!CleoFunctions::HAS_MODEL_LOADED(BADGE)) return;
-        s_Badge = CleoFunctions::CREATE_OBJECT_AT(BADGE, Interior::X, Interior::Y + DESK_Y, Interior::Z + 2.2f, 0.0f);
-        if (s_Badge) CleoFunctions::SET_OBJECT_AREA(s_Badge, Interior::AREA);
+        s_Badge = CleoFunctions::CREATE_OBJECT_AT(BADGE, x, y, Compound::Floor() + 2.2f, 0.0f);
         CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(BADGE);
         return;
     }
@@ -101,73 +102,26 @@ static void Marker(int dt)
     CleoFunctions::SET_OBJECT_HEADING(s_Badge, s_Turn);
 }
 
-static void Leave(int actor, bool teleport)
-{
-    Clear();
-    CleoFunctions::SET_AREA(0);
-    CleoFunctions::SET_CHAR_AREA(actor, 0);
-    float x, y;
-    Compound::World(0.0f, 40.0f, x, y); // outside the doors, facing the gate
-    if (teleport) CleoFunctions::TELEPORT(actor, x, y, Compound::Floor(), Compound::Heading() + 180.0f);
-    s_Entered = false;
-    s_DoorArmed = false;
-}
-
 void Interior::Update(int dt)
 {
     if (!Mod::m_HasCleoInitialized || !CleoFunctions::PLAYER_DEFINED(0)) return;
 
-    const int actor = CleoFunctions::GET_PLAYER_ACTOR(0);
     const CVector p = CleoFunctions::GET_PLAYER_POSITION();
-    const bool onFoot = !CleoFunctions::IS_PLAYER_IN_ANY_CAR(0);
-    if (s_Settle > 0) { s_Settle -= dt; return; }
+    float mx, my;
+    Compound::Local(p.x, p.y, mx, my);
 
-    if (s_Entered && p.z < Z - 50.0f)
+    // the marker is there whenever CJ is close enough to see the reception
+    if (Compound::Built() && fabsf(mx) < 45.0f && my > -10.0f && my < 75.0f) Marker(dt);
+    else Clear();
+
+    if (!Inside()) return;
+    CleoFunctions::ANIMS_READY("GYMNASIUM");
+    const float height = p.z - 1.0f - Compound::Floor();
+    for (Spot& s : s_Spots)
     {
-        // fell through, or was taken elsewhere (wasted, busted, mission)
-        Log::Info("Interior: left unexpectedly");
-        Leave(actor, Flat(p.x, p.y, X, Y + 20.0f) < 70.0f);
-        return;
-    }
-
-    if (Inside())
-    {
-        s_Entered = true;
-        Marker(dt);
-        CleoFunctions::ANIMS_READY("GYMNASIUM");
-
-        const float lx = p.x - X, ly = p.y - Y, lz = p.z - Z;
-        for (Spot& s : s_Spots)
-        {
-            const bool near = Flat(lx, ly, s.x, s.y) < 1.2f && fabsf(lz - 1.0f - s.z) < 1.5f;
-            if (near && !s.inside && !Menu::m_Visible) UseSpot(s, actor);
-            s.inside = near;
-        }
-
-        if (ly > 2.5f) s_ExitArmed = true;
-        if (s_ExitArmed && ly < 1.1f && fabsf(lx) < 2.0f && lz < 3.0f && !Menu::m_Visible)
-        {
-            Leave(actor, true);
-            s_Settle = 800;
-        }
-        return;
-    }
-
-    float doorX, doorY, doorZ;
-    Compound::Door(doorX, doorY, doorZ);
-    const float d = Flat(p.x, p.y, doorX, doorY);
-    if (d > 3.0f) s_DoorArmed = true;
-    if (s_DoorArmed && d < 1.6f && fabsf(p.z - doorZ) < 2.0f && onFoot && Compound::DoorOpen() && !Menu::m_Visible)
-    {
-        Log::Info("Interior: entering headquarters");
-        s_DoorArmed = false;
-        s_ExitArmed = false;
-        s_Entered = true;
-        s_Settle = 1200;
-        for (int id = ROOM_FIRST; id <= ROOM_LAST; ++id) CleoFunctions::REQUEST_MODEL(id);
-        CleoFunctions::SET_AREA(AREA);
-        CleoFunctions::SET_CHAR_AREA(actor, AREA);
-        CleoFunctions::TELEPORT(actor, X, Y + ARRIVE_Y, Z, 0.0f);
-        for (int id = ROOM_FIRST; id <= ROOM_LAST; ++id) CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(id);
+        const float dx = mx - s.x, dy = my - (FRONT + s.back);
+        const bool near = dx * dx + dy * dy < 1.2f * 1.2f && fabsf(height - (s.up ? UPSTAIRS : 0.0f)) < 1.5f;
+        if (near && !s.inside && !Menu::m_Visible) UseSpot(s, CleoFunctions::GET_PLAYER_ACTOR(0));
+        s.inside = near;
     }
 }

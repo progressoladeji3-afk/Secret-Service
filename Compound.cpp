@@ -37,6 +37,16 @@ void Compound::World(float lx, float ly, float& x, float& y)
     y = s_Y + sinf(r) * lx + cosf(r) * ly;
 }
 
+void Compound::Spot(float mx, float my, float& x, float& y) { World(mx / SCALE, my / SCALE, x, y); }
+
+void Compound::Local(float x, float y, float& mx, float& my)
+{
+    const float r = s_Heading / 57.2958f;
+    const float dx = x - s_X, dy = y - s_Y;
+    mx = cosf(r) * dx + sinf(r) * dy;
+    my = -sinf(r) * dx + cosf(r) * dy;
+}
+
 float Compound::Floor() { return s_Z; }
 float Compound::Heading() { return s_Heading; }
 bool Compound::Built() { return s_Models && s_Models[GROUNDS] && s_Models[BUILDING]; }
@@ -44,7 +54,7 @@ int Compound::Revision() { return 1; }
 
 void Compound::Door(float& x, float& y, float& z)
 {
-    World(0.0f, 46.6f, x, y);
+    World(0.0f, 45.0f, x, y);
     z = s_Z + 1.0f;
 }
 
@@ -143,14 +153,14 @@ static void UpdateGate(int dt)
     }
 }
 
-// The glass entrance doors, outside and inside: they part for CJ or any agent
-static const float GLASS_X = 1.6f, GLASS_Y = 47.75f, GLASS_SLIDE = 3.2f; // local frame
+// The glass entrance doors: they part for CJ or any agent, from either side
+static const float GLASS_X = 1.6f, GLASS_Y = 46.0f, GLASS_SLIDE = 3.2f; // local frame
 struct Doors { int leaf[2]; float open; bool want; };
-static Doors s_Front = { { 0, 0 }, 0.0f, false }, s_Back = { { 0, 0 }, 0.0f, false };
+static Doors s_Front = { { 0, 0 }, 0.0f, false };
 
 bool Compound::DoorOpen() { return s_Front.open > 0.7f; }
 
-static void Slide(Doors& d, int dt, bool present, bool inside)
+static void Slide(Doors& d, int dt, bool present)
 {
     if (!present)
     {
@@ -161,10 +171,9 @@ static void Slide(Doors& d, int dt, bool present, bool inside)
     }
 
     float sx, sy;
-    if (inside) { sx = Interior::X; sy = Interior::Y + 0.5f; }
-    else Compound::World(0.0f, GLASS_Y - 0.75f, sx, sy);
+    Compound::World(0.0f, GLASS_Y, sx, sy);
     const CVector p = CleoFunctions::GET_PLAYER_POSITION();
-    const float range = (inside ? 3.5f : 6.0f) + (d.want ? 0.8f : 0.0f);
+    const float range = d.want ? 5.0f : 4.2f;
     d.want = sqrtf((p.x - sx) * (p.x - sx) + (p.y - sy) * (p.y - sy)) < range || Team::AgentNear(sx, sy, range);
 
     d.open += (d.want ? 1.0f : -1.0f) * 1.6f * (dt > 100 ? 100 : dt) / 1000.0f;
@@ -172,20 +181,16 @@ static void Slide(Doors& d, int dt, bool present, bool inside)
 
     for (int i = 0; i < 2; ++i)
     {
-        const float offset = (i ? 1.0f : -1.0f) * (GLASS_X + GLASS_SLIDE * d.open);
         float x, y;
-        if (inside) { x = Interior::X + offset * SCALE; y = Interior::Y + 0.2f; }
-        else Compound::World(offset, GLASS_Y, x, y);
-        const float z = inside ? Interior::Z : s_Z;
+        Compound::World((i ? 1.0f : -1.0f) * (GLASS_X + GLASS_SLIDE * d.open), GLASS_Y, x, y);
 
         if (d.leaf[i] && !CleoFunctions::OBJECT_EXISTS(d.leaf[i])) d.leaf[i] = 0;
         if (!d.leaf[i])
         {
             if (!Installed(DOOR) || !Loaded(DOOR)) return;
-            d.leaf[i] = Place(DOOR, x, y, z, inside ? 0.0f : s_Heading);
-            if (inside && d.leaf[i]) CleoFunctions::SET_OBJECT_AREA(d.leaf[i], Interior::AREA);
+            d.leaf[i] = Place(DOOR, x, y, s_Z, s_Heading);
         }
-        else CleoFunctions::SET_OBJECT_COORDINATES(d.leaf[i], x, y, z);
+        else CleoFunctions::SET_OBJECT_COORDINATES(d.leaf[i], x, y, s_Z);
     }
 }
 
@@ -197,14 +202,12 @@ void Compound::Update(int dt)
     const CVector p = CleoFunctions::GET_PLAYER_POSITION();
     float x, y;
     World(0.0f, GLASS_Y, x, y);
-    const bool inside = Interior::Inside();
-    Slide(s_Front, dt, !inside && Built() && sqrtf((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)) < 120.0f, false);
-    Slide(s_Back, dt, inside, true);
+    Slide(s_Front, dt, Built() && sqrtf((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)) < 120.0f);
 
     // the rest is placed by the game; only warn if the files are missing
     static int wait = 0;
     if ((wait += dt) < 400) return;
     wait = 0;
     World(0.0f, 36.0f, x, y);
-    if (!inside && sqrtf((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)) < 200.0f && Installed(GROUNDS)) Installed(BUILDING);
+    if (sqrtf((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)) < 200.0f && Installed(GROUNDS)) Installed(BUILDING);
 }
