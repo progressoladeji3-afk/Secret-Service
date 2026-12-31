@@ -24,7 +24,7 @@ static Item s_Items[] = {
     {  24.0f, 17.0f,  90.0f, 599, 0 },
     {  24.0f, 22.0f,  90.0f, 599, 0 },
     {  24.0f, 27.0f,  90.0f, 599, 0 },
-    { -20.8f, 57.4f, 180.0f, 487, 0 }, // helicopter on the roof pad
+    { -21.7f, 60.0f, 180.0f, 487, 0 }, // helicopter on the roof pad
 };
 static int s_Revision = 0;
 
@@ -70,7 +70,7 @@ void Hq::Update(int dt)
 
         CleoFunctions::REQUEST_MODEL(it.model);
         if (!CleoFunctions::HAS_MODEL_LOADED(it.model)) continue;
-        const float up = it.model == 487 ? 8.8f : 0.0f; // the roof pad
+        const float up = it.model == 487 ? 8.7f : 0.0f; // the roof pad
         it.handle = CleoFunctions::CREATE_PARKED_CAR(it.model, x, y, Compound::Floor() + up + 0.3f,
                                                      Compound::Heading() + it.heading);
         CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(it.model);
