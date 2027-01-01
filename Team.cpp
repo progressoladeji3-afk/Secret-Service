@@ -37,16 +37,29 @@ static Member HQ_MEMBERS[] = {
     { 164, 0.0f, 0.0f, 0.0f, false },
     { 166, 0.0f, 0.0f, 0.0f, false },
     { 285, 0.0f, 0.0f, 0.0f, false },
+    { 165, 0.0f, 0.0f, 0.0f, false },
+    { 163, 0.0f, 0.0f, 0.0f, false },
+    { 164, 0.0f, 0.0f, 0.0f, false },
+    { 166, 0.0f, 0.0f, 0.0f, false },
 };
+static const int HQ_COUNT = 10;
 // Posts in the compound: x, y, facing (see Compound.h)
-static const float HQ_POSTS[6][3] = {
+static const float HQ_POSTS[HQ_COUNT][3] = {
     {  -4.5f, 22.0f, 180.0f }, // drive, facing the gate
     {   4.5f, 22.0f, 180.0f },
     {  -4.0f, 24.0f, 270.0f }, // drive
-    {   4.0f, 42.0f, 180.0f }, // by the door
-    { -19.0f, 24.0f,  90.0f }, // parking yard
-    {  19.0f, 30.0f, 270.0f },
+    {   4.0f, 40.0f, 180.0f }, // by the door
+    { -15.0f, 30.0f,  90.0f }, // yards
+    {  15.0f, 30.0f, 270.0f },
+    {  -2.0f,  6.0f,   0.0f }, // these four stroll out of the gate and back
+    {   2.0f, 10.0f,   0.0f },
+    {  -9.0f, 34.0f,   0.0f },
+    {   9.0f, 34.0f,   0.0f },
 };
+// The other end of each stroll (the first six stay near their posts)
+static const float HQ_STROLL[4][2] = { { -2.0f, -9.0f }, { 2.0f, -9.0f }, { 9.0f, 34.0f }, { -9.0f, 34.0f } };
+static bool s_Out[4] = {};
+
 static Member SQUARE_MEMBERS[] = {
     { 166,  -8.0f,   4.0f,  90.0f, false },
     { 165,   9.0f,   3.0f, 270.0f, false },
@@ -55,16 +68,90 @@ static Member SQUARE_MEMBERS[] = {
     { 166, -15.0f,  -6.0f, 320.0f, false },
     { 285,  16.0f,  -8.0f,  45.0f, false },
 };
-// Inside the lobby (positions from the middle of the room); the first is the desk
+// The staff inside the building: the receptionist, then those who walk
 static Member LOBBY_MEMBERS[] = {
-    { 150,  0.0f,  0.0f, 180.0f, true  },
-    { 166, -5.5f, -6.0f, 250.0f, false },
-    { 165,  5.5f, -6.0f, 110.0f, false },
-    { 163, -6.0f,  1.0f, 160.0f, false },
-    { 164,  6.0f,  1.5f, 200.0f, false },
+    { 150, 0.0f, 0.0f, 0.0f, true  },
+    { 166, 0.0f, 0.0f, 0.0f, false },
+    { 165, 0.0f, 0.0f, 0.0f, false },
+    { 163, 0.0f, 0.0f, 0.0f, false },
+    { 164, 0.0f, 0.0f, 0.0f, false },
+    { 166, 0.0f, 0.0f, 0.0f, false },
+    { 165, 0.0f, 0.0f, 0.0f, false },
+    { 163, 0.0f, 0.0f, 0.0f, false },
 };
-static Site s_HQ = { 0.0f, 0.0f, 0.0f, HQ_MEMBERS, 6, false, 0 };
-static Site s_Lobby = { -86.0f, 1394.6f, 1500.0f, LOBBY_MEMBERS, 5, false, 3 };
+struct Route { bool up; float ax, aback, bx, bback; };
+static const Route ROUTES[] = {
+    { false,   0.0f, 10.5f,   0.0f, 10.5f }, // the receptionist
+    { false, -19.0f, 12.0f,  -8.0f, 12.0f }, // evidence - admin
+    { false,   8.0f, 12.0f,  19.0f, 12.0f }, // data - canteen
+    { false,  -4.5f, 12.4f,   4.5f, 12.4f }, // across the lobby
+    { true,  -19.0f, 12.0f, -13.5f, 12.0f }, // director - operations
+    { true,   -9.0f, 12.0f,  -2.5f, 12.0f }, // briefing - balcony
+    { true,    8.0f, 12.0f,  19.0f, 12.0f }, // training - communications
+    { true,   15.0f,  1.4f,  19.0f,  1.4f }, // communications window
+};
+static bool s_Heading_[8] = {};
+
+// Staff at their work: where (metres across, back from the glass), facing
+// (relative to the building; 0 looks in from the glass) and what they do
+struct Job { int model; float x, back; bool up; float heading; const char* anim; const char* ifp; bool sit; };
+static const Job JOBS[] = {
+    { 165, -13.5f,  4.85f, true,    0.0f, "OFF_Sit_Type_Loop",  "INT_OFFICE", true  }, // operations
+    { 166, -13.5f,  7.65f, true,    0.0f, "OFF_Sit_Type_Loop",  "INT_OFFICE", true  },
+    { 163, -11.85f, 5.05f, false,   0.0f, "OFF_Sit_Type_Loop",  "INT_OFFICE", true  }, // admin
+    { 164,  -7.65f, 7.75f, false,   0.0f, "OFF_Sit_Type_Loop",  "INT_OFFICE", true  },
+    { 166,   9.05f, 5.0f,  false,   0.0f, "OFF_Sit_Type_Loop",  "INT_OFFICE", true  }, // data
+    { 163, -10.27f, 4.15f, true,    0.0f, "OFF_Sit_Idle_Loop",  "INT_OFFICE", true  }, // briefing
+    { 165,  14.85f, 5.1f,  true,    0.0f, "OFF_Sit_Type_Loop",  "INT_OFFICE", true  }, // communications
+    { 164, -15.9f,  5.4f,  false,  90.0f, "Coplook_think",      "COP_AMBIENT", false }, // evidence
+    { 285,  10.7f,  5.6f,  true,  270.0f, "GYMshadowbox",       "GYMNASIUM",  false }, // training
+    { 165,  15.1f,  3.8f,  false,   0.0f, "OFF_Sit_Idle_Loop",  "INT_OFFICE", true  }, // canteen break
+};
+static const int JOB_COUNT = sizeof(JOBS) / sizeof(JOBS[0]);
+static int s_Workers[JOB_COUNT] = {};
+static int s_WorkTick = 0;
+
+static void DismissWorkers()
+{
+    for (int& handle : s_Workers)
+    {
+        if (handle && CleoFunctions::CHAR_EXISTS(handle)) CleoFunctions::DELETE_CHAR(handle);
+        handle = 0;
+    }
+}
+
+static void Work(int dt)
+{
+    if ((s_WorkTick -= dt) > 0) return;
+    s_WorkTick = 4000; // start again anything that stopped
+    CleoFunctions::ANIMS_READY("INT_OFFICE");
+    CleoFunctions::ANIMS_READY("GYMNASIUM");
+    CleoFunctions::ANIMS_READY("COP_AMBIENT");
+    for (int i = 0; i < JOB_COUNT; ++i)
+    {
+        const Job& job = JOBS[i];
+        int& handle = s_Workers[i];
+        if (handle && !CleoFunctions::CHAR_EXISTS(handle)) handle = 0;
+        if (!handle)
+        {
+            CleoFunctions::REQUEST_MODEL(job.model);
+            if (!CleoFunctions::HAS_MODEL_LOADED(job.model)) { s_WorkTick = 100; continue; }
+            float x, y;
+            Compound::Spot(job.x, 30.0f + job.back, x, y);
+            handle = CleoFunctions::CREATE_CHAR(4, job.model, x, y,
+                Compound::Floor() + 0.06f + (job.up ? Interior::UPSTAIRS : 0.0f), Compound::Heading() + job.heading);
+            CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(job.model);
+            if (job.sit) CleoFunctions::SEAT(handle);
+            else CleoFunctions::SET_CHAR_STAY(handle, true);
+            s_WorkTick = 500;
+            continue;
+        }
+        CleoFunctions::PLAY_ANIM_LOOP(handle, job.anim, job.ifp);
+    }
+}
+
+static Site s_HQ = { 0.0f, 0.0f, 0.0f, HQ_MEMBERS, HQ_COUNT, false, 0 };
+static Site s_Lobby = { 0.0f, 0.0f, 0.0f, LOBBY_MEMBERS, 8, false, 0 };
 static Site s_Square = { 1479.0f, -1673.0f, 13.1f, SQUARE_MEMBERS, 6, false, 0 };
 
 static const char* CHAT[5][2] = {
@@ -117,6 +204,7 @@ static void Despawn(Site& s)
         m.handle = 0;
     }
     s_Greeter = 0;
+    if (&s == &s_Lobby) DismissWorkers();
     s.spawned = false;
 }
 
@@ -132,12 +220,19 @@ static void Spawn(Site& s, bool agents)
         Member& m = s.members[i];
         if (!m.receptionist && !agents) continue;
         const float x = s.x + m.dx, y = s.y + m.dy;
-        float z = s.area ? s.z : CleoFunctions::GROUND_Z(x, y, s.z + 2.0f);
-        if (fabsf(z - s.z) > 4.0f) z = s.z;
+        float z = s.z;
+        // our own floors and yard are flat: asking for the ground could give a roof
+        if (&s == &s_Lobby) z = m.receptionist ? s.z : Compound::Floor() + 0.06f + (ROUTES[i].up ? Interior::UPSTAIRS : 0.0f);
+        else if (&s == &s_HQ) z = Compound::Floor();
+        else
+        {
+            z = CleoFunctions::GROUND_Z(x, y, s.z + 2.0f);
+            if (fabsf(z - s.z) > 4.0f) z = s.z;
+        }
         m.handle = CleoFunctions::CREATE_CHAR(m.receptionist ? 5 : 4, m.model, x, y, z, m.heading);
         m.busy = Rand(1000, 6000);
         if (m.handle && s.area) CleoFunctions::SET_CHAR_AREA(m.handle, s.area);
-        if (m.handle && m.receptionist) CleoFunctions::SET_CHAR_STAY(m.handle, true);
+        if (m.handle && m.receptionist) CleoFunctions::SEAT(m.handle); // in her chair
     }
     for (int i = 0; i < s.count; ++i)
         CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(s.members[i].model);
@@ -198,6 +293,7 @@ static void Behave(Site& s, int dt, const CVector& player)
     Member& m = s.members[Rand(0, s.count - 1)];
     float x, y, z;
     if (m.receptionist || m.busy > 0 || m.handle == s_Greeter || !Position(m, x, y, z)) return;
+    if (s.members == HQ_MEMBERS && &m - s.members >= 6) return; // the strollers, see Stroll
     s_Think = 500;
 
     const int roll = rand() % 10;
@@ -258,6 +354,47 @@ static void Behave(Site& s, int dt, const CVector& player)
     const float ty = s.y + m.dy + Rand(-30, 30) * (s.area ? 0.04f : 0.1f);
     CleoFunctions::WALK_TO(m.handle, tx, ty, z);
     m.busy = Rand(4000, 8000);
+}
+
+// Four of the agents outside walk out through the gate, or across the drive, and back
+static void Stroll(int dt)
+{
+    static int wait[4] = {};
+    for (int k = 0; k < 4; ++k)
+    {
+        Member& m = s_HQ.members[6 + k];
+        float x, y, z, tx, ty;
+        if ((wait[k] -= dt) > 0 || m.handle == s_Greeter || !Position(m, x, y, z)) continue;
+        const float* to = s_Out[k] ? HQ_STROLL[k] : HQ_POSTS[6 + k];
+        Compound::World(to[0], to[1], tx, ty);
+        if (Distance(x, y, tx, ty) < 1.5f) { s_Out[k] = !s_Out[k]; wait[k] = Rand(1000, 4000); continue; }
+        CleoFunctions::WALK_TO(m.handle, tx, ty, z);
+        wait[k] = 6500; // the walk order lasts seven seconds
+    }
+}
+
+// Indoors the staff keep to their routes, stopping now and then
+static void Patrol(int dt)
+{
+    for (int i = 1; i < s_Lobby.count; ++i)
+    {
+        Member& m = s_Lobby.members[i];
+        float x, y, z;
+        if ((m.busy -= dt) > 0 || m.handle == s_Greeter || !Position(m, x, y, z)) continue;
+        if (rand() % 5 == 0)
+        {
+            const Act& act = IDLES[rand() % (sizeof(IDLES) / sizeof(IDLES[0]))];
+            CleoFunctions::PLAY_ANIM_FROM(m.handle, act.anim, act.ifp, act.ms);
+            m.busy = act.ms + 500;
+            continue;
+        }
+        const Route& r = ROUTES[i];
+        s_Heading_[i] = !s_Heading_[i];
+        float tx, ty;
+        Compound::Spot(s_Heading_[i] ? r.bx : r.ax, 30.0f + (s_Heading_[i] ? r.bback : r.aback), tx, ty);
+        CleoFunctions::WALK_TO(m.handle, tx, ty, s_Lobby.z + (r.up ? Interior::UPSTAIRS : 0.0f) + 1.0f);
+        m.busy = Rand(9000, 14000);
+    }
 }
 
 // Bystanders who come too close are told to leave by CJ or the closest agent
@@ -411,39 +548,64 @@ void Team::Update(int dt)
     FollowCompound();
 
     // Agents stand outside once you have joined; the desk inside is always staffed
-    static bool lobbyHasAgents = false;
     const float hq = Distance(player.x, player.y, s_HQ.x, s_HQ.y);
     if (s_HQ.spawned && (hq > 130.0f || !Mod::m_IsAgent || !Compound::Built())) Despawn(s_HQ);
     if (!s_HQ.spawned && Mod::m_IsAgent && Compound::Built() && hq < 100.0f) Spawn(s_HQ, true);
 
+    // The building is staffed whenever CJ can see into it
     const bool inside = Interior::Inside();
-    if (s_Lobby.spawned && (!inside || lobbyHasAgents != Mod::m_IsAgent)) Despawn(s_Lobby);
-    if (!s_Lobby.spawned && inside)
+    float bx, by;
+    Compound::Spot(0.0f, 37.0f, bx, by);
+    const float near = Distance(player.x, player.y, bx, by);
+    if (s_Lobby.spawned && (near > 80.0f || !Compound::Built())) Despawn(s_Lobby);
+    if (!s_Lobby.spawned && Compound::Built() && near < 62.0f)
     {
         float x, y, z, h;
         Interior::ReceptionistPoint(x, y, z, h);
         s_Lobby.x = x; s_Lobby.y = y; s_Lobby.z = z;
-        LOBBY_MEMBERS[0].heading = h;
-        lobbyHasAgents = Mod::m_IsAgent;
-        Spawn(s_Lobby, Mod::m_IsAgent);
-        if (s_Lobby.spawned) Team::Welcome(Mod::m_IsAgent);
+        for (int i = 0; i < s_Lobby.count; ++i)
+        {
+            float wx, wy;
+            Compound::Spot(ROUTES[i].ax, 30.0f + ROUTES[i].aback, wx, wy);
+            LOBBY_MEMBERS[i].dx = wx - x;
+            LOBBY_MEMBERS[i].dy = wy - y;
+            LOBBY_MEMBERS[i].heading = h;
+        }
+        Spawn(s_Lobby, true);
     }
+    static bool wasInside = false;
+    if (inside && !wasInside && s_Lobby.spawned) Team::Welcome(Mod::m_IsAgent);
+    wasInside = inside;
 
     // The job site is staffed while you have the assignment
     const float sq = Distance(player.x, player.y, s_Square.x, s_Square.y);
     if (s_Square.spawned && (sq > 90.0f || (!Ops::OnSite() && sq > 45.0f))) Despawn(s_Square);
     if (!s_Square.spawned && Ops::OnSite() && sq < 80.0f) Spawn(s_Square, true);
 
-    Site* site = s_Lobby.spawned ? &s_Lobby
+    Site* site = inside && s_Lobby.spawned ? &s_Lobby
                : s_HQ.spawned && hq < 55.0f ? &s_HQ : (s_Square.spawned && sq < 60.0f ? &s_Square : nullptr);
 
     if (s_Think > 0) s_Think -= dt;
     if (s_TalkTime > 0) s_TalkTime -= dt;
-    if (site) Behave(*site, dt, player);
-    if (site && !site->area && Mod::m_IsAgent && !CleoFunctions::IS_PLAYER_IN_ANY_CAR(0)) ClearCrowd(*site, dt, player);
+    if (s_Lobby.spawned)
+    {
+        Patrol(dt);
+        if (near < 45.0f) Work(dt);
+        static int sit = 0;
+        if ((sit -= dt) <= 0 && s_Lobby.members[0].handle)
+        {
+            sit = 4000;
+            CleoFunctions::ANIMS_READY("INT_OFFICE");
+            CleoFunctions::PLAY_ANIM_LOOP(s_Lobby.members[0].handle, "OFF_Sit_Idle_Loop", "INT_OFFICE");
+        }
+    }
+    if (s_HQ.spawned) Stroll(dt);
+    if (site && site != &s_Lobby) Behave(*site, dt, player);
+    if (site && site != &s_Lobby && Mod::m_IsAgent && !CleoFunctions::IS_PLAYER_IN_ANY_CAR(0)) ClearCrowd(*site, dt, player);
 
     // Fewer people walk the streets around an active job
-    const bool secure = Ops::OnSite() && sq < 80.0f;
+    // also around the headquarters, which has people enough of its own
+    const bool secure = (Ops::OnSite() && sq < 80.0f) || near < 70.0f;
     if (secure != s_Cleared)
     {
         CleoFunctions::SET_PED_DENSITY(secure ? 0.4f : 1.0f);
@@ -494,7 +656,7 @@ void Team::Update(int dt)
         if (!pick.receptionist && quiet && Position(pick, x, y, z))
         {
             const float d = Distance(player.x, player.y, x, y);
-            if (s_GreetWait <= 0 && onFoot && !s_Greeter && d > 2.5f && d < 12.0f)
+            if (site != &s_Lobby && s_GreetWait <= 0 && onFoot && !s_Greeter && d > 2.5f && d < 12.0f)
             {
                 s_Greeter = pick.handle;
                 s_GreetTime = 6000;
@@ -605,13 +767,17 @@ void Team::Draw()
     }
 }
 
-bool Team::AgentNear(float x, float y, float range)
+bool Team::AgentNear(float x, float y, float range, float level)
 {
-    if (!s_HQ.spawned) return false;
-    for (int i = 0; i < s_HQ.count; ++i)
+    for (const Site* s : { &s_HQ, &s_Lobby })
     {
-        float ax, ay, az;
-        if (Position(s_HQ.members[i], ax, ay, az) && Distance(x, y, ax, ay) < range) return true;
+        if (!s->spawned) continue;
+        for (int i = 0; i < s->count; ++i)
+        {
+            float ax, ay, az;
+            if (!s->members[i].receptionist && Position(s->members[i], ax, ay, az) && Distance(x, y, ax, ay) < range &&
+                (level < -500.0f || fabsf(az - 1.0f - level) < 1.5f)) return true;
+        }
     }
     return false;
 }

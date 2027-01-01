@@ -7,6 +7,6 @@ public:
     static void Update(int dt);
     static void Draw();          // TALK and RADIO buttons, subtitles
     static bool IsTouching();
-    static bool AgentNear(float x, float y, float range); // for the gate sensor
+    static bool AgentNear(float x, float y, float range, float level = -1000.0f); // for the gate sensor
     static void Welcome(bool agent); // the receptionist greets CJ
 };

@@ -57,13 +57,15 @@ Reference: Danilo1301 GTASA_libModPolicia 1.6.2-style core + MenuVSL symbol path
 
 ## Headquarters files (`assets/hq`)
 
-1. Import every `.dff` and `sshq.col` from `assets/hq` into `gta3.img`.
+1. Import every `.dff` and `sshq.col` from `assets/hq` into `gta3.img`, then replace `secretservice.ide` and `secretservice.ipl`. Walk straight in: there is no teleport.
 2. Copy `secretservice.ide` and `secretservice.ipl` to `data/maps/`.
 3. In `data/gta.dat`, add the first line after the other `IDE` lines and the
    second after the other `IPL` lines. Do not add a `COLFILE` line: it crashes the game.
 
        IDE DATA\MAPS\SECRETSERVICE.IDE
        IPL DATA\MAPS\SECRETSERVICE.IPL
+
+The headquarters is one hollow, glass-fronted building: walk straight in.
 
 The compound stands on the Lil' Probe'Inn lot in Las Venturas. The mod hides the inn and its sign.
 Copy `cleo/SecretService.fxt` to the CLEO folder as well.

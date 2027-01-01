@@ -44,6 +44,8 @@ static DEFOPCODE(0639, TASK_TURN_CHAR_TO_FACE_CHAR, ii);
 static DEFOPCODE(0605, TASK_PLAY_ANIM, issfiiiii);
 static DEFOPCODE(0A1A, TASK_PLAY_ANIM_SECONDARY, issfiiiii);
 static DEFOPCODE(00A5, CREATE_CAR, ifffv);
+static DEFOPCODE(04D7, FREEZE_CHAR_POSITION, ii);
+static DEFOPCODE(0619, SET_CHAR_COLLISION, ii);
 static DEFOPCODE(0175, SET_CAR_HEADING, if);
 static DEFOPCODE(0229, CHANGE_CAR_COLOUR, iii);
 static DEFOPCODE(056E, DOES_VEHICLE_EXIST, i);
@@ -472,6 +474,19 @@ void CleoFunctions::PLAY_ANIM_FROM(int handle, const char* anim, const char* ifp
     if (!CHAR_ALIVE(handle)) return;
     if (!ANIMS_READY(ifp)) { PLAY_ANIM(handle, "IDLE_chat", ms); return; }
     sautils->ScriptCommand(&scm_TASK_PLAY_ANIM, handle, anim, ifp, 4.0f, 1, 0, 0, 0, ms);
+}
+
+void CleoFunctions::PLAY_ANIM_LOOP(int handle, const char* anim, const char* ifp)
+{
+    if (CHAR_ALIVE(handle) && ANIMS_READY(ifp))
+        sautils->ScriptCommand(&scm_TASK_PLAY_ANIM, handle, anim, ifp, 4.0f, 1, 0, 0, 0, -1);
+}
+
+void CleoFunctions::SEAT(int handle)
+{
+    if (!CHAR_ALIVE(handle)) return;
+    sautils->ScriptCommand(&scm_SET_CHAR_COLLISION, handle, 0);
+    sautils->ScriptCommand(&scm_FREEZE_CHAR_POSITION, handle, 1);
 }
 
 bool CleoFunctions::CHAR_MALE(int handle)

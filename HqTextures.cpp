@@ -168,8 +168,9 @@ DECL_HOOK(void*, SsqTextureRead, const char* name, const char* mask)
     return SsqTextureRead(name, mask);
 }
 
-// the game's runway-light radar icon, unused while walking about, becomes our badge
-static const int RADAR_SLOT = 56;
+// the police station radar icon becomes our badge: a normal place icon, which
+// the big map knows how to list (the runway light used before is not)
+static const int RADAR_SLOT = 30;
 static void** s_RadarSprites = nullptr;
 
 int HqTextures::RadarIcon()

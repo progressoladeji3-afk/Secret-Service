@@ -80,6 +80,8 @@ public:
 
     static bool ANIMS_READY(const char* ifp);
     static void PLAY_ANIM_FROM(int handle, const char* anim, const char* ifp, int ms);
+    static void PLAY_ANIM_LOOP(int handle, const char* anim, const char* ifp); // until told otherwise
+    static void SEAT(int handle);                                                // fixed in place, no bumping
     static bool CHAR_MALE(int handle);
     static void SET_AREA(int area);
     static void SET_CHAR_AREA(int handle, int area);
