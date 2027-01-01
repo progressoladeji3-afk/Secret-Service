@@ -91,5 +91,9 @@ public:
     static int  CHAR_HEALTH(int handle);
     static void SET_CHAR_HEALTH(int handle, int health);
     static int  CREATE_SPRITE_BLIP(float x, float y, float z, int sprite);
+    static void MOVE_CHAR(int handle, float x, float y, float z);               // z = the floor under the feet
+    static void SET_OBJECT_ROTATION(int object, float rx, float ry, float rz);  // degrees
+    static void SET_OBJECT_COLLISION(int object, bool on);
+    static bool CHAR_PLAYING_ANIM(int handle, const char* anim);
     static void HIDE_MAP_OBJECT(float x, float y, float z, float radius, int model);
 };

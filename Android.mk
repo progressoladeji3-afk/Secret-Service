@@ -14,6 +14,8 @@ LOCAL_SRC_FILES  := main.cpp \
                     HqTextures.cpp \
                     Site.cpp \
                     Interior.cpp \
+                    Lift.cpp \
+                    Gym.cpp \
                     AgentProfile.cpp \
                     SecretServiceHQ.cpp \
                     Menu/Menu.cpp \

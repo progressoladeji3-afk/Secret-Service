@@ -34,12 +34,12 @@ static Member HQ_MEMBERS[] = {
     { 166, 0.0f, 0.0f, 0.0f, false },
     { 165, 0.0f, 0.0f, 0.0f, false },
     { 163, 0.0f, 0.0f, 0.0f, false },
-    { 164, 0.0f, 0.0f, 0.0f, false },
+    { 286, 0.0f, 0.0f, 0.0f, false },
     { 166, 0.0f, 0.0f, 0.0f, false },
     { 285, 0.0f, 0.0f, 0.0f, false },
     { 165, 0.0f, 0.0f, 0.0f, false },
     { 163, 0.0f, 0.0f, 0.0f, false },
-    { 164, 0.0f, 0.0f, 0.0f, false },
+    { 286, 0.0f, 0.0f, 0.0f, false },
     { 166, 0.0f, 0.0f, 0.0f, false },
 };
 static const int HQ_COUNT = 10;
@@ -64,7 +64,7 @@ static Member SQUARE_MEMBERS[] = {
     { 166,  -8.0f,   4.0f,  90.0f, false },
     { 165,   9.0f,   3.0f, 270.0f, false },
     { 163,  -4.0f, -11.0f,   0.0f, false },
-    { 164,   6.0f,  12.0f, 180.0f, false },
+    { 286,   6.0f,  12.0f, 180.0f, false },
     { 166, -15.0f,  -6.0f, 320.0f, false },
     { 285,  16.0f,  -8.0f,  45.0f, false },
 };
@@ -74,20 +74,20 @@ static Member LOBBY_MEMBERS[] = {
     { 166, 0.0f, 0.0f, 0.0f, false },
     { 165, 0.0f, 0.0f, 0.0f, false },
     { 163, 0.0f, 0.0f, 0.0f, false },
-    { 164, 0.0f, 0.0f, 0.0f, false },
+    { 286, 0.0f, 0.0f, 0.0f, false },
     { 166, 0.0f, 0.0f, 0.0f, false },
     { 165, 0.0f, 0.0f, 0.0f, false },
-    { 163, 0.0f, 0.0f, 0.0f, false },
+    { 286, 0.0f, 0.0f, 0.0f, false },
 };
 struct Route { bool up; float ax, aback, bx, bback; };
 static const Route ROUTES[] = {
     { false,   0.0f, 10.5f,   0.0f, 10.5f }, // the receptionist
-    { false, -19.0f, 12.0f,  -8.0f, 12.0f }, // evidence - admin
-    { false,   8.0f, 12.0f,  19.0f, 12.0f }, // data - canteen
+    { false, -19.0f,  4.0f,  -8.5f,  4.0f }, // evidence - admin
+    { false,   9.0f,  9.0f,  15.0f,  9.0f }, // data - canteen
     { false,  -4.5f, 12.4f,   4.5f, 12.4f }, // across the lobby
-    { true,  -19.0f, 12.0f, -13.5f, 12.0f }, // director - operations
+    { true,  -18.0f,  4.0f, -13.5f,  4.0f }, // director - operations
     { true,   -9.0f, 12.0f,  -2.5f, 12.0f }, // briefing - balcony
-    { true,    8.0f, 12.0f,  19.0f, 12.0f }, // training - communications
+    { true,    9.0f,  4.0f,  16.0f,  4.0f }, // training - communications
     { true,   15.0f,  1.4f,  19.0f,  1.4f }, // communications window
 };
 static bool s_Heading_[8] = {};
@@ -95,59 +95,112 @@ static bool s_Heading_[8] = {};
 // Staff at their work: where (metres across, back from the glass), facing
 // (relative to the building; 0 looks in from the glass) and what they do
 struct Job { int model; float x, back; bool up; float heading; const char* anim; const char* ifp; bool sit; };
+#define SIT_TYPE "OFF_Sit_Type_Loop", "INT_OFFICE", true
+#define SIT_IDLE "OFF_Sit_Idle_Loop", "INT_OFFICE", true
 static const Job JOBS[] = {
-    { 165, -13.5f,  4.85f, true,    0.0f, "OFF_Sit_Type_Loop",  "INT_OFFICE", true  }, // operations
-    { 166, -13.5f,  7.65f, true,    0.0f, "OFF_Sit_Type_Loop",  "INT_OFFICE", true  },
-    { 163, -11.85f, 5.05f, false,   0.0f, "OFF_Sit_Type_Loop",  "INT_OFFICE", true  }, // admin
-    { 164,  -7.65f, 7.75f, false,   0.0f, "OFF_Sit_Type_Loop",  "INT_OFFICE", true  },
-    { 166,   9.05f, 5.0f,  false,   0.0f, "OFF_Sit_Type_Loop",  "INT_OFFICE", true  }, // data
-    { 163, -10.27f, 4.15f, true,    0.0f, "OFF_Sit_Idle_Loop",  "INT_OFFICE", true  }, // briefing
-    { 165,  14.85f, 5.1f,  true,    0.0f, "OFF_Sit_Type_Loop",  "INT_OFFICE", true  }, // communications
-    { 164, -15.9f,  5.4f,  false,  90.0f, "Coplook_think",      "COP_AMBIENT", false }, // evidence
-    { 285,  10.7f,  5.6f,  true,  270.0f, "GYMshadowbox",       "GYMNASIUM",  false }, // training
-    { 165,  15.1f,  3.8f,  false,   0.0f, "OFF_Sit_Idle_Loop",  "INT_OFFICE", true  }, // canteen break
+    // reception sofas
+    { 286,  -2.45f,  4.0f,  false, 270.0f, SIT_IDLE },
+    { 165,   2.45f,  5.4f,  false,  90.0f, SIT_IDLE },
+    // canteen: the server behind the counter and people at the tables
+    { 150,  20.55f,  4.5f,  false,  90.0f, "Barman_idle", "BAR", false },
+    { 165,  15.55f,  2.9f,  false,   0.0f, SIT_IDLE },
+    { 163,  16.45f,  4.3f,  false, 180.0f, SIT_IDLE },
+    { 286,  15.55f,  6.9f,  false, 180.0f, SIT_IDLE },
+    { 164,  16.45f, 10.5f,  false,   0.0f, SIT_IDLE },
+    // administration, data and evidence
+    { 163, -11.5f,  11.0f,  false, 180.0f, SIT_TYPE },
+    { 164,  -8.0f,  11.0f,  false, 180.0f, SIT_TYPE },
+    { 286, -11.5f,   7.8f,  false, 180.0f, SIT_TYPE },
+    { 166,   9.15f, 11.0f,  false, 180.0f, SIT_TYPE },
+    { 165,  11.35f, 11.0f,  false, 180.0f, SIT_TYPE },
+    { 286, -15.65f, 11.0f,  false, 180.0f, SIT_TYPE },
+    { 164, -15.9f,   5.4f,  false,  90.0f, "Coplook_think", "COP_AMBIENT", false },
+    // operations
+    { 165, -14.75f, 11.0f,  true,  180.0f, SIT_TYPE },
+    { 286, -12.25f, 11.0f,  true,  180.0f, SIT_TYPE },
+    { 166, -12.2f,   6.2f,  true,   90.0f, "Coplook_think", "COP_AMBIENT", false },
+    // director's office: a visitor waiting
+    { 163, -16.75f,  7.8f,  true,   90.0f, SIT_IDLE },
+    // briefing: the speaker and those listening
+    { 286,  -8.5f,  11.4f,  true,  180.0f, "Coplook_nod", "COP_AMBIENT", false },
+    { 163, -10.17f,  5.0f,  true,    0.0f, SIT_IDLE },
+    { 164,  -6.83f,  5.0f,  true,    0.0f, SIT_IDLE },
+    { 165,  -9.33f,  7.0f,  true,    0.0f, SIT_IDLE },
+    { 166,  -7.67f,  3.0f,  true,    0.0f, SIT_IDLE },
+    // gym (the second one lifts, see Gym.cpp)
+    { 285,   9.6f,   9.8f,  true,    0.0f, "GYMshadowbox", "GYMNASIUM", false },
+    { 286,   8.4f,   8.6f,  true,   90.0f, "gym_free_up_smooth", "FREEWEIGHTS", false },
+    // communications
+    { 165,  15.35f, 11.0f,  true,  180.0f, SIT_TYPE },
+    { 164,  19.15f, 11.0f,  true,  180.0f, SIT_TYPE },
+    { 286,  15.35f,  7.8f,  true,  180.0f, SIT_TYPE },
 };
 static const int JOB_COUNT = sizeof(JOBS) / sizeof(JOBS[0]);
+static const int LIFTER = 24;             // index of the weightlifter above
+static const int AT_ONCE = 14;            // only the nearest are kept, for speed
+static const float SHOW = 22.0f, HIDE = 27.0f;
 static int s_Workers[JOB_COUNT] = {};
-static int s_WorkTick = 0;
+static int s_WorkTick = 0, s_AnimTick = 0;
+
+static void Dismiss(int& handle)
+{
+    if (handle && CleoFunctions::CHAR_EXISTS(handle)) CleoFunctions::DELETE_CHAR(handle);
+    handle = 0;
+}
 
 static void DismissWorkers()
 {
-    for (int& handle : s_Workers)
-    {
-        if (handle && CleoFunctions::CHAR_EXISTS(handle)) CleoFunctions::DELETE_CHAR(handle);
-        handle = 0;
-    }
+    for (int& handle : s_Workers) Dismiss(handle);
 }
 
-static void Work(int dt)
+int Team::Lifter() { return s_Workers[LIFTER]; }
+
+static void Work(int dt, const CVector& player)
 {
-    if ((s_WorkTick -= dt) > 0) return;
-    s_WorkTick = 4000; // start again anything that stopped
-    CleoFunctions::ANIMS_READY("INT_OFFICE");
-    CleoFunctions::ANIMS_READY("GYMNASIUM");
-    CleoFunctions::ANIMS_READY("COP_AMBIENT");
+    const bool refresh = (s_AnimTick -= dt) <= 0; // start again anything that stopped
+    if (refresh) s_AnimTick = 4000;
+    if ((s_WorkTick -= dt) > 0 && !refresh) return;
+    s_WorkTick = 300;
+
+    float mx, my;
+    Compound::Local(player.x, player.y, mx, my);
+    const bool up = player.z - 1.0f - Compound::Floor() > Interior::UPSTAIRS * 0.6f;
+
+    int count = 0, best = -1;
+    float bestD = 1e9f;
     for (int i = 0; i < JOB_COUNT; ++i)
     {
         const Job& job = JOBS[i];
+        float d = hypotf(mx - job.x, my - 30.0f - job.back);
+        if (job.up != up) d += 6.0f;
         int& handle = s_Workers[i];
         if (handle && !CleoFunctions::CHAR_EXISTS(handle)) handle = 0;
-        if (!handle)
+        if (handle)
         {
-            CleoFunctions::REQUEST_MODEL(job.model);
-            if (!CleoFunctions::HAS_MODEL_LOADED(job.model)) { s_WorkTick = 100; continue; }
-            float x, y;
-            Compound::Spot(job.x, 30.0f + job.back, x, y);
-            handle = CleoFunctions::CREATE_CHAR(4, job.model, x, y,
-                Compound::Floor() + 0.06f + (job.up ? Interior::UPSTAIRS : 0.0f), Compound::Heading() + job.heading);
-            CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(job.model);
-            if (job.sit) CleoFunctions::SEAT(handle);
-            else CleoFunctions::SET_CHAR_STAY(handle, true);
-            s_WorkTick = 500;
-            continue;
+            if (d > HIDE) Dismiss(handle);
+            else
+            {
+                ++count;
+                if (refresh && CleoFunctions::ANIMS_READY(job.ifp)) CleoFunctions::PLAY_ANIM_LOOP(handle, job.anim, job.ifp);
+            }
         }
-        CleoFunctions::PLAY_ANIM_LOOP(handle, job.anim, job.ifp);
+        else if (d < SHOW && d < bestD) { bestD = d; best = i; }
     }
+    if (best < 0 || count >= AT_ONCE) return; // one new person at a time
+
+    const Job& job = JOBS[best];
+    CleoFunctions::REQUEST_MODEL(job.model);
+    const bool anims = CleoFunctions::ANIMS_READY(job.ifp);
+    if (!CleoFunctions::HAS_MODEL_LOADED(job.model) || !anims) { s_WorkTick = 100; return; }
+    float x, y;
+    Compound::Spot(job.x, 30.0f + job.back, x, y);
+    const int handle = CleoFunctions::CREATE_CHAR(4, job.model, x, y,
+        Compound::Floor() + 0.06f + (job.up ? Interior::UPSTAIRS : 0.0f), Compound::Heading() + job.heading);
+    s_Workers[best] = handle;
+    CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(job.model);
+    if (job.sit) CleoFunctions::SEAT(handle);
+    else CleoFunctions::SET_CHAR_STAY(handle, true);
+    CleoFunctions::PLAY_ANIM_LOOP(handle, job.anim, job.ifp);
 }
 
 static Site s_HQ = { 0.0f, 0.0f, 0.0f, HQ_MEMBERS, HQ_COUNT, false, 0 };
@@ -590,7 +643,7 @@ void Team::Update(int dt)
     if (s_Lobby.spawned)
     {
         Patrol(dt);
-        if (near < 45.0f) Work(dt);
+        Work(dt, player);
         static int sit = 0;
         if ((sit -= dt) <= 0 && s_Lobby.members[0].handle)
         {
@@ -608,7 +661,7 @@ void Team::Update(int dt)
     const bool secure = (Ops::OnSite() && sq < 80.0f) || near < 70.0f;
     if (secure != s_Cleared)
     {
-        CleoFunctions::SET_PED_DENSITY(secure ? 0.4f : 1.0f);
+        CleoFunctions::SET_PED_DENSITY(secure ? 0.15f : 1.0f);
         s_Cleared = secure;
     }
 

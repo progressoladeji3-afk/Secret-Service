@@ -506,6 +506,30 @@ void CleoFunctions::SET_CHAR_AREA(int handle, int area)
 }
 
 // Loads the surroundings first so nobody falls through the floor
+static DEFOPCODE(0453, SET_OBJECT_ROTATION, ifff);
+static DEFOPCODE(0382, SET_OBJECT_COLLISION, ii);
+static DEFOPCODE(0611, IS_CHAR_PLAYING_ANIM, is);
+
+void CleoFunctions::MOVE_CHAR(int handle, float x, float y, float z)
+{
+    if (CHAR_ALIVE(handle)) sautils->ScriptCommand(&scm_SET_CHAR_COORDINATES, handle, x, y, z);
+}
+
+void CleoFunctions::SET_OBJECT_ROTATION(int object, float rx, float ry, float rz)
+{
+    if (sautils && object) sautils->ScriptCommand(&scm_SET_OBJECT_ROTATION, object, rx, ry, rz);
+}
+
+void CleoFunctions::SET_OBJECT_COLLISION(int object, bool on)
+{
+    if (sautils && object) sautils->ScriptCommand(&scm_SET_OBJECT_COLLISION, object, on ? 1 : 0);
+}
+
+bool CleoFunctions::CHAR_PLAYING_ANIM(int handle, const char* anim)
+{
+    return CHAR_ALIVE(handle) && sautils->ScriptCommand(&scm_IS_CHAR_PLAYING_ANIM, handle, anim);
+}
+
 void CleoFunctions::TELEPORT(int handle, float x, float y, float z, float heading)
 {
     if (!CHAR_EXISTS(handle)) return;

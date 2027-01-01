@@ -196,7 +196,8 @@ static void Slide(Doors& d, int dt, bool present)
 
 // The sliding doors of the upstairs rooms: one leaf each, in the walls between them
 static const float DOOR_AT[] = { -16.0f, -11.0f, -6.0f, 6.0f, 13.5f }; // metres across
-static const float DOOR_BACK = 42.0f, DOOR_TRAVEL = 2.0f;              // metres from the gate
+static const float DOOR_R[] = { 4.0f, 12.0f, 12.0f, 12.0f, 4.0f };     // and back from the glass
+static const float DOOR_TRAVEL = 2.0f;
 static const int ROOM_DOORS = 5;
 static int s_RoomLeaf[ROOM_DOORS] = {};
 static float s_RoomOpen[ROOM_DOORS] = {};
@@ -213,7 +214,7 @@ static void UpdateRoomDoors(int dt, bool present, const CVector& p)
             continue;
         }
         float x, y;
-        Compound::Spot(DOOR_AT[i], DOOR_BACK, x, y);
+        Compound::Spot(DOOR_AT[i], 30.0f + DOOR_R[i], x, y);
         const bool cj = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) < 2.6f * 2.6f && fabsf(p.z - 1.0f - level) < 1.5f;
         const bool want = cj || Team::AgentNear(x, y, 2.4f, level);
         const float before = s_RoomOpen[i];
@@ -222,7 +223,7 @@ static void UpdateRoomDoors(int dt, bool present, const CVector& p)
         s_RoomOpen[i] = open;
 
         // just off the wall, so the two do not flicker through each other
-        Compound::Spot(DOOR_AT[i] + 0.22f, DOOR_BACK - DOOR_TRAVEL * open, x, y);
+        Compound::Spot(DOOR_AT[i] + 0.22f, 30.0f + DOOR_R[i] - DOOR_TRAVEL * open, x, y);
         if (s_RoomLeaf[i] && !CleoFunctions::OBJECT_EXISTS(s_RoomLeaf[i])) s_RoomLeaf[i] = 0;
         if (!s_RoomLeaf[i])
         {

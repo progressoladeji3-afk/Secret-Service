@@ -1,3 +1,4 @@
+#include "../Gym.h"
 #include "../Ops.h"
 #include "../Hq.h"
 #include "../Team.h"
@@ -156,6 +157,7 @@ void Branding::Init()
         Branding::DrawHQWorldLogo();
         Ops::Draw();
         Team::Draw();
+        Gym::Draw();
         CustomUI::Draw();
         Branding::DrawFloatingLogo();
     });

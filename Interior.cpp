@@ -39,13 +39,11 @@ void Interior::ReceptionistPoint(float& x, float& y, float& z, float& heading)
 }
 
 // Things CJ can use by walking up to them: metres across, metres back from the glass
-enum Use { MEAL, ARMOUR, PUNCH, DESK_MENU, RADIO, NOTE };
+enum Use { MEAL, ARMOUR, DESK_MENU, RADIO, NOTE };
 struct Spot { float x, back; bool up; Use use; const char* text; bool inside; };
 static Spot s_Spots[] = {
     {  19.0f,  5.0f, false, MEAL,      "Canteen: meal served, health restored.", false },
     {   9.75f, 4.0f, true,  ARMOUR,    "Training: body armour collected.", false },
-    {  11.8f,  3.5f, true,  PUNCH,     "Training: working the bag.", false },
-    {  11.8f,  7.7f, true,  PUNCH,     "Training: working the bag.", false },
     { -13.5f,  1.3f, true,  DESK_MENU, "Operations console.", false },
     {  -8.5f,  6.8f, true,  DESK_MENU, "Briefing seats.", false },
     {  17.25f, 8.0f, true,  RADIO,     "Communications: radio check. All posts reading loud and clear.", false },
@@ -69,7 +67,6 @@ static void UseSpot(const Spot& s, int actor)
             if (CleoFunctions::CHAR_HEALTH(actor) < 100) CleoFunctions::SET_CHAR_HEALTH(actor, 100);
             break;
         case ARMOUR: CleoFunctions::ADD_PLAYER_ARMOUR(0, 100); break;
-        case PUNCH: CleoFunctions::PLAY_ANIM_FROM(actor, "gym_shadowbox", "GYMNASIUM", 4000); break;
         case RADIO: CleoFunctions::PLAY_SOUND(1052); break;
         case DESK_MENU: Menu::OpenMain(); break;
         case NOTE: break;
@@ -115,7 +112,6 @@ void Interior::Update(int dt)
     else Clear();
 
     if (!Inside()) return;
-    CleoFunctions::ANIMS_READY("GYMNASIUM");
     const float height = p.z - 1.0f - Compound::Floor();
     for (Spot& s : s_Spots)
     {
