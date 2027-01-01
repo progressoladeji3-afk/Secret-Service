@@ -37,33 +37,8 @@ namespace
     uint8_t* s_Blips = nullptr;
     uint8_t* s_Spheres = nullptr;
 
-    // the ground the headquarters stands on
-    bool InsideLot(float x, float y) { return x > -140.0f && x < -81.0f && y > 1345.0f && y < 1413.0f; }
-
-    // The game grows grass and scatters small plants over bare ground; not on ours
-    void (*s_AddTriangle)(uintptr_t, const float*, const float*, const float*, uintptr_t, uintptr_t, uintptr_t, uintptr_t) = nullptr;
-    void AddTriangle(uintptr_t self, const float* a, const float* b, const float* c,
-                     uintptr_t surface, uintptr_t lighting, uintptr_t plants, uintptr_t objects)
-    {
-        if (a && InsideLot(a[0], a[1])) plants = objects = 0;
-        s_AddTriangle(self, a, b, c, surface, lighting, plants, objects);
-    }
-    int (*s_ScatterObjects)(void*, const float*) = nullptr;
-    int ScatterObjects(void* self, const float* triangle) // the triangle starts with its first corner
-    {
-        if (triangle && InsideLot(triangle[0], triangle[1])) return 0;
-        return s_ScatterObjects(self, triangle);
-    }
-
-    // the swaying grass is not drawn while CJ is at the headquarters
-    bool s_AtHQ = false;
-    void (*s_DrawGrass)() = nullptr;
-    void DrawGrass() { if (!s_AtHQ) s_DrawGrass(); }
-
     bool OnTheLot(int model, const float* p)
     {
-        // trees, bushes, rocks and weeds
-        if (model >= 615 && model <= 904 && InsideLot(p[0], p[1])) return true;
         for (const Old& old : OLD)
             if (model == old.model && fabsf(p[0] - old.x) < 2.0f && fabsf(p[1] - old.y) < 2.0f) return true;
         return false;
@@ -154,14 +129,6 @@ void Site::Install(void* hGTASA)
     s_Spheres = (uint8_t*)aml->GetSym(hGTASA, "_ZN11CTheScripts17ScriptSphereArrayE");
     s_Dummies = (Pool**)aml->GetSym(hGTASA, "_ZN6CPools13ms_pDummyPoolE");
     s_WorldRemove = (void (*)(void*))aml->GetSym(hGTASA, "_ZN6CWorld6RemoveEP7CEntity");
-    void* add = (void*)aml->GetSym(hGTASA, "_ZN12CPlantLocTri3AddERK7CVectorS2_S2_h12tColLightingbb");
-    if (add) aml->Hook(add, (void*)AddTriangle, (void**)&s_AddTriangle);
-    void* scatter = (void*)aml->GetSym(hGTASA, "_ZN14CProcObjectMan20ProcessTriangleAddedEP12CPlantLocTri");
-    if (scatter) aml->Hook(scatter, (void*)ScatterObjects, (void**)&s_ScatterObjects);
-    Log::Info(std::string("Site: grass hook ") + (add ? "on" : "not found") + ", plants hook " + (scatter ? "on" : "not found"));
-    void* grass = (void*)aml->GetSym(hGTASA, "_ZN9CPlantMgr6RenderEv");
-    if (grass) aml->Hook(grass, (void*)DrawGrass, (void**)&s_DrawGrass);
-    Log::Info(std::string("Site: grass drawing ") + (grass ? "hooked" : "not found"));
     if (!s_Buildings) Log::Error("Site: missing symbol: building pool");
     if (!s_Dummies) Log::Error("Site: missing symbol: dummy pool");
     if (!s_WorldRemove) Log::Error("Site: missing symbol: world remove");
@@ -186,6 +153,5 @@ void Site::Update(int dt)
     }
 
     const CVector p = CleoFunctions::GET_PLAYER_POSITION();
-    s_AtHQ = fabsf(p.x + 105.0f) < 110.0f && fabsf(p.y - 1378.0f) < 110.0f;
     if (fabsf(p.x + 90.0f) < 250.0f && fabsf(p.y - 1378.0f) < 250.0f) ClearLot();
 }
