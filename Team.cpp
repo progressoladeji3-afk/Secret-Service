@@ -79,18 +79,21 @@ static Member LOBBY_MEMBERS[] = {
     { 165, 0.0f, 0.0f, 0.0f, false },
     { 286, 0.0f, 0.0f, 0.0f, false },
 };
+int Team::Receptionist() { return LOBBY_MEMBERS[0].handle; }
+
 struct Route { bool up; float ax, aback, bx, bback; };
 static const Route ROUTES[] = {
     { false,   0.0f, 10.5f,   0.0f, 10.5f }, // the receptionist
     { false, -19.0f,  4.0f,  -8.5f,  4.0f }, // evidence - admin
     { false,   9.0f,  9.0f,  15.0f,  9.0f }, // data - canteen
     { false,  -4.5f, 12.4f,   4.5f, 12.4f }, // across the lobby
-    { true,  -18.0f,  4.0f, -13.5f,  4.0f }, // director - operations
+    { true,  -15.0f,  4.0f, -12.5f,  4.0f }, // operations
     { true,   -9.0f, 12.0f,  -2.5f, 12.0f }, // briefing - balcony
     { true,    9.0f,  4.0f,  16.0f,  4.0f }, // training - communications
     { true,   15.0f,  1.4f,  19.0f,  1.4f }, // communications window
 };
 static bool s_Heading_[8] = {};
+static bool s_Welcomed = false;
 
 // Staff at their work: where (metres across, back from the glass), facing
 // (relative to the building; 0 looks in from the glass) and what they do
@@ -98,9 +101,6 @@ struct Job { int model; float x, back; bool up; float heading; const char* anim;
 #define SIT_TYPE "OFF_Sit_Type_Loop", "INT_OFFICE", true
 #define SIT_IDLE "OFF_Sit_Idle_Loop", "INT_OFFICE", true
 static const Job JOBS[] = {
-    // reception sofas
-    { 286,  -2.45f,  4.0f,  false, 270.0f, SIT_IDLE },
-    { 165,   2.45f,  5.4f,  false,  90.0f, SIT_IDLE },
     // canteen: the server behind the counter and people at the tables
     { 150,  20.55f,  4.5f,  false,  90.0f, "Barman_idle", "BAR", false },
     { 165,  15.55f,  2.9f,  false,   0.0f, SIT_IDLE },
@@ -118,7 +118,7 @@ static const Job JOBS[] = {
     // operations
     { 165, -14.75f, 11.0f,  true,  180.0f, SIT_TYPE },
     { 286, -12.25f, 11.0f,  true,  180.0f, SIT_TYPE },
-    { 166, -12.2f,   6.2f,  true,   90.0f, "Coplook_think", "COP_AMBIENT", false },
+    { 166, -12.3f,   7.1f,  true,    0.0f, "Coplook_think", "COP_AMBIENT", false },
     // director's office: a visitor waiting
     { 163, -16.75f,  7.8f,  true,   90.0f, SIT_IDLE },
     // briefing: the speaker and those listening
@@ -129,14 +129,14 @@ static const Job JOBS[] = {
     { 166,  -7.67f,  3.0f,  true,    0.0f, SIT_IDLE },
     // gym (the second one lifts, see Gym.cpp)
     { 285,   9.6f,   9.8f,  true,    0.0f, "GYMshadowbox", "GYMNASIUM", false },
-    { 286,   8.4f,   8.6f,  true,   90.0f, "gym_free_up_smooth", "FREEWEIGHTS", false },
+    { 286,   8.4f,   8.6f,  true,   90.0f, "gym_free_A", "FREEWEIGHTS", false },
     // communications
     { 165,  15.35f, 11.0f,  true,  180.0f, SIT_TYPE },
     { 164,  19.15f, 11.0f,  true,  180.0f, SIT_TYPE },
     { 286,  15.35f,  7.8f,  true,  180.0f, SIT_TYPE },
 };
 static const int JOB_COUNT = sizeof(JOBS) / sizeof(JOBS[0]);
-static const int LIFTER = 24;             // index of the weightlifter above
+static const int LIFTER = 22;             // index of the weightlifter above
 static const int AT_ONCE = 14;            // only the nearest are kept, for speed
 static const float SHOW = 22.0f, HIDE = 27.0f;
 static int s_Workers[JOB_COUNT] = {};
@@ -181,7 +181,15 @@ static void Work(int dt, const CVector& player)
             else
             {
                 ++count;
-                if (refresh && CleoFunctions::ANIMS_READY(job.ifp)) CleoFunctions::PLAY_ANIM_LOOP(handle, job.anim, job.ifp);
+                if (refresh && CleoFunctions::ANIMS_READY(job.ifp))
+                {
+                    if (!job.sit && job.anim[0] == 'C') // standing about: vary it
+                    {
+                        static const char* STAND[] = { "Coplook_watch", "Coplook_think", "Coplook_nod", "Coplook_shake", "Coplook_loop" };
+                        CleoFunctions::PLAY_ANIM_FROM(handle, STAND[rand() % 5], "COP_AMBIENT", 3800);
+                    }
+                    else CleoFunctions::PLAY_ANIM_LOOP(handle, job.anim, job.ifp);
+                }
             }
         }
         else if (d < SHOW && d < bestD) { bestD = d; best = i; }
@@ -566,6 +574,7 @@ void Team::Welcome(bool agent)
         const CVector p = CleoFunctions::GET_PLAYER_POSITION();
         CleoFunctions::SET_CHAR_HEADING(speaker, atan2f(-(p.x - x), p.y - y) * 57.2958f);
     }
+    s_Welcomed = true;
     Audio::Say(agent ? "welcome" : "visitor", speaker);
 }
 
@@ -644,12 +653,16 @@ void Team::Update(int dt)
     {
         Patrol(dt);
         Work(dt, player);
-        static int sit = 0;
-        if ((sit -= dt) <= 0 && s_Lobby.members[0].handle)
+        static int sit = 0, facing = 0;
+        const int desk = s_Lobby.members[0].handle;
+        if (facing > 0 && (facing -= dt) <= 0 && desk) CleoFunctions::SET_CHAR_HEADING(desk, Compound::Heading() + 180.0f);
+        if (s_Welcomed) { facing = 7000; s_Welcomed = false; sit = 7000; }
+        if ((sit -= dt) <= 0 && desk)
         {
-            sit = 4000;
+            sit = 5000;
             CleoFunctions::ANIMS_READY("INT_OFFICE");
-            CleoFunctions::PLAY_ANIM_LOOP(s_Lobby.members[0].handle, "OFF_Sit_Idle_Loop", "INT_OFFICE");
+            CleoFunctions::PLAY_ANIM_LOOP(desk, rand() % 4 ? "OFF_Sit_Type_Loop" : "OFF_Sit_Idle_Loop", "INT_OFFICE");
+            if (rand() % 4 == 0 && !Audio::Busy()) CleoFunctions::PLAY_UPPER_ANIM(desk, "phone_talk", 4500); // a call comes in
         }
     }
     if (s_HQ.spawned) Stroll(dt);

@@ -95,5 +95,8 @@ public:
     static void SET_OBJECT_ROTATION(int object, float rx, float ry, float rz);  // degrees
     static void SET_OBJECT_COLLISION(int object, bool on);
     static bool CHAR_PLAYING_ANIM(int handle, const char* anim);
+    static void UNSEAT(int handle);                                   // free again after SEAT
+    static void HOLD_OBJECT(int handle, int object, int bone);        // 5 left hand, 6 right hand
+    static void HOLD_OBJECT_LEFT(int handle, int object);
     static void HIDE_MAP_OBJECT(float x, float y, float z, float radius, int model);
 };

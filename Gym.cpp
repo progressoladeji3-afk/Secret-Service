@@ -21,21 +21,20 @@ static const int BAG = 18652, BAR = 18653;
 static const float FRONT = 30.0f;
 static const float BAG_X = 12.6f, HANG = 3.02f;             // metres across, height above the floor upstairs
 static const float BAG_R[3] = { 6.4f, 8.4f, 10.4f };
-static const float RACK_X = 6.85f, RACK_Z = 0.72f;
+static const float RACK_X = 6.85f, RACK_Z = 0.65f;
 static const float RACK_R[2] = { 6.05f, 8.65f };            // CJ's bar, and the agent's
 
 struct Swing { int object; float ax, ay, vx, vy; };          // degrees about the world axes
 static Swing s_Bags[3] = {};
-static int s_Bars[2] = { 0, 0 };
+static int s_Bars[2][2] = { { 0, 0 }, { 0, 0 } };      // a pair each: CJ's and the agent's
 
-enum State { RESTING, LIFTING, HOLDING, CURLING, PUTTING };
+enum State { RESTING, LIFTING, HOLDING, CURLING, LOWERING, PUTTING };
 static State s_State = RESTING;
 static int s_Time = 0;
-static float s_Where[3] = { 0, 0, 0 };                       // where CJ's bar was left
-static bool s_Placed = false;
 static int s_Punching = 0;                                   // which punch is playing
 static int s_Pressing = 0;
-static float s_Agent = 0.0f;
+static int s_AgentHas = 0;                                   // the agent holding the second pair
+static int s_AgentTime = 0;
 
 static bool Make(int& object, int model, float x, float y, float z, float heading)
 {
@@ -57,9 +56,9 @@ static void Remove(int& object)
 static void Clear()
 {
     for (Swing& b : s_Bags) { Remove(b.object); b.ax = b.ay = b.vx = b.vy = 0.0f; }
-    for (int& bar : s_Bars) Remove(bar);
+    for (auto& pair : s_Bars) for (int& bar : pair) Remove(bar);
     s_State = RESTING;
-    s_Placed = false;
+    s_AgentHas = 0;
 }
 
 static float Level() { return Compound::Floor() + Interior::UPSTAIRS + 0.06f; }
@@ -128,108 +127,97 @@ static void Bags(float step)
     }
 }
 
-// the bar in someone's hands: just ahead of them at the given height over the feet
-static void InHands(int bar, int who, float up)
+// a pair of dumbbells lying on its rack
+static bool OnRack(int set)
 {
-    float x = 0, y = 0, z = 0;
-    CleoFunctions::GET_CHAR_COORDINATES(who, &x, &y, &z);
-    const float h = CleoFunctions::GET_PLAYER_ACTOR(0) == who ? CleoFunctions::GET_PLAYER_HEADING(0) : Compound::Heading() + 90.0f;
-    const float a = h / 57.2958f;
-    CleoFunctions::SET_OBJECT_COORDINATES(bar, x - sinf(a) * 0.38f, y + cosf(a) * 0.38f, z - 1.0f + up);
-    CleoFunctions::SET_OBJECT_HEADING(bar, h);
+    bool ready = true;
+    for (int hand = 0; hand < 2; ++hand)
+    {
+        float x, y;
+        Compound::Spot(RACK_X - 0.2f + 0.4f * hand, FRONT + RACK_R[set], x, y);
+        if (!Make(s_Bars[set][hand], BAR, x, y, Level() - 0.06f + RACK_Z, Compound::Heading())) ready = false;
+        else CleoFunctions::SET_OBJECT_COLLISION(s_Bars[set][hand], false);
+    }
+    return ready;
+}
+
+// into their hands, the way the game's own gym does it
+static void TakeUp(int set, int who)
+{
+    CleoFunctions::HOLD_OBJECT(who, s_Bars[set][1], 6);
+    CleoFunctions::HOLD_OBJECT_LEFT(who, s_Bars[set][0]);
+}
+
+static void PutBack(int set)
+{
+    for (int& bar : s_Bars[set]) Remove(bar);
+    OnRack(set);
 }
 
 static void Weights(int dt, const CVector& player, int actor)
 {
-    float rx, ry;
-    Compound::Spot(RACK_X, FRONT + RACK_R[0], rx, ry);
-    if (!s_Placed) { s_Where[0] = rx; s_Where[1] = ry; s_Where[2] = Level() - 0.06f + RACK_Z; s_Placed = true; }
-
-    // the agent's set, up and down
-    const int agent = Team::Lifter();
-    float ax, ay;
-    Compound::Spot(RACK_X, FRONT + RACK_R[1], ax, ay);
-    if (Make(s_Bars[1], BAR, ax, ay, Level() + RACK_Z, Compound::Heading()))
+    // the agent's set
+    if (OnRack(1))
     {
-        CleoFunctions::SET_OBJECT_COLLISION(s_Bars[1], false);
+        const int agent = Team::Lifter();
         if (agent && CleoFunctions::CHAR_ALIVE(agent))
         {
-            s_Agent += dt / 2600.0f;
-            InHands(s_Bars[1], agent, 1.05f + 0.35f * sinf(s_Agent * 6.2832f));
+            if (agent != s_AgentHas) { TakeUp(1, agent); s_AgentHas = agent; s_AgentTime = 0; }
+            if ((s_AgentTime -= dt) <= 0)
+            {
+                s_AgentTime = 4200;
+                CleoFunctions::PLAY_ANIM_FROM(agent, "gym_free_A", "FREEWEIGHTS", 4000);
+            }
         }
-        else
-        {
-            CleoFunctions::SET_OBJECT_COORDINATES(s_Bars[1], ax, ay, Level() - 0.06f + RACK_Z);
-            CleoFunctions::SET_OBJECT_HEADING(s_Bars[1], Compound::Heading());
-        }
+        else if (s_AgentHas) { s_AgentHas = 0; PutBack(1); }
     }
 
-    if (!Make(s_Bars[0], BAR, s_Where[0], s_Where[1], s_Where[2], Compound::Heading())) return;
+    if (!OnRack(0)) return;
+    float rx, ry;
+    Compound::Spot(RACK_X, FRONT + RACK_R[0], rx, ry);
+    const float dx = rx - player.x, dy = ry - player.y;
+    const bool beside = dx * dx + dy * dy < 1.5f * 1.5f && fabsf(player.z - 1.0f - Level()) < 1.0f;
     s_Time += dt;
-    const float dx = s_Where[0] - player.x, dy = s_Where[1] - player.y;
-    const bool beside = dx * dx + dy * dy < 1.6f * 1.6f && fabsf(player.z - 1.0f - Level()) < 1.0f;
 
     switch (s_State)
     {
         case RESTING:
-            if (beside) s_Main = "LIFT WEIGHT";
+            if (beside) s_Main = "PICK UP WEIGHTS";
             break;
-        case LIFTING: // from where it lay up to the waist
-        {
-            const float t = s_Time / 1100.0f;
-            if (t >= 1.0f) { s_State = HOLDING; break; }
-            InHands(s_Bars[0], actor, 0.25f + 0.65f * t);
+        case LIFTING: // bend for them, then they are in his hands
+            if (s_Time >= 900) { TakeUp(0, actor); s_State = HOLDING; }
             break;
-        }
         case HOLDING:
-            InHands(s_Bars[0], actor, 0.9f);
-            s_Main = "PUSH UP";
-            s_Second = "PUT DOWN";
+            s_Main = "CURL";
+            if (beside) s_Second = "PUT DOWN";
             break;
-        case CURLING: // one repetition
-        {
-            const float t = s_Time / 2000.0f;
-            if (t >= 1.0f) { s_State = HOLDING; break; }
-            InHands(s_Bars[0], actor, 0.9f + 0.85f * sinf(t * 3.1416f));
+        case CURLING:
+            if (s_Time >= 1500) { s_State = LOWERING; s_Time = 0; CleoFunctions::PLAY_ANIM_FROM(actor, "gym_free_down", "FREEWEIGHTS", 1300); }
             break;
-        }
+        case LOWERING:
+            if (s_Time >= 1300) s_State = HOLDING;
+            break;
         case PUTTING:
-        {
-            const float t = s_Time / 900.0f;
-            if (t < 1.0f) { InHands(s_Bars[0], actor, 0.9f - 0.68f * t); break; }
-            float x = 0, y = 0, z = 0;
-            CleoFunctions::GET_CHAR_COORDINATES(actor, &x, &y, &z);
-            const float a = CleoFunctions::GET_PLAYER_HEADING(0) / 57.2958f;
-            s_Where[0] = x - sinf(a) * 0.6f;
-            s_Where[1] = y + cosf(a) * 0.6f;
-            s_Where[2] = Level() + 0.2f;
-            float hx, hy;
-            Compound::Spot(RACK_X, FRONT + RACK_R[0], hx, hy);
-            // close to the rack it goes back on it
-            if ((s_Where[0] - hx) * (s_Where[0] - hx) + (s_Where[1] - hy) * (s_Where[1] - hy) < 1.5f * 1.5f)
-            {
-                s_Where[0] = hx; s_Where[1] = hy; s_Where[2] = Level() - 0.06f + RACK_Z;
-                CleoFunctions::SET_OBJECT_HEADING(s_Bars[0], Compound::Heading());
-            }
-            CleoFunctions::SET_OBJECT_COORDINATES(s_Bars[0], s_Where[0], s_Where[1], s_Where[2]);
-            s_State = RESTING;
+            if (s_Time >= 900) { PutBack(0); s_State = RESTING; }
             break;
-        }
     }
-    CleoFunctions::SET_OBJECT_COLLISION(s_Bars[0], false);
 }
 
 static void Press(int button, int actor)
 {
     if (button == 1 && s_State == RESTING)
     {
+        float x, y;
+        Compound::Spot(RACK_X, FRONT + RACK_R[0], x, y);
+        const CVector p = CleoFunctions::GET_PLAYER_POSITION();
+        CleoFunctions::SET_CHAR_HEADING(actor, atan2f(-(x - p.x), y - p.y) * 57.2958f);
         s_State = LIFTING;
         CleoFunctions::PLAY_ANIM_FROM(actor, "gym_free_pickup", "FREEWEIGHTS", 1100);
     }
     else if (button == 1 && s_State == HOLDING)
     {
         s_State = CURLING;
-        CleoFunctions::PLAY_ANIM_FROM(actor, "gym_free_up_smooth", "FREEWEIGHTS", 2000);
+        CleoFunctions::PLAY_ANIM_FROM(actor, "gym_free_up_smooth", "FREEWEIGHTS", 1500);
     }
     else if (button == 2 && s_State == HOLDING)
     {

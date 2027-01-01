@@ -216,7 +216,13 @@ static void UpdateRoomDoors(int dt, bool present, const CVector& p)
         float x, y;
         Compound::Spot(DOOR_AT[i], 30.0f + DOOR_R[i], x, y);
         const bool cj = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) < 2.6f * 2.6f && fabsf(p.z - 1.0f - level) < 1.5f;
-        const bool want = cj || Team::AgentNear(x, y, 2.4f, level);
+        static bool told = false;
+        if (i == 0) // the Director's door stays shut to CJ
+        {
+            if (cj && !told) Menu::ShowNotification("DIRECTOR'S OFFICE: the Director has a visitor. Wait to be called.", 5000);
+            told = cj;
+        }
+        const bool want = (cj && i != 0) || Team::AgentNear(x, y, 2.4f, level);
         const float before = s_RoomOpen[i];
         float open = before + (want ? 1.0f : -1.0f) * 2.0f * (dt > 100 ? 100 : dt) / 1000.0f;
         open = open < 0.0f ? 0.0f : open > 1.0f ? 1.0f : open;

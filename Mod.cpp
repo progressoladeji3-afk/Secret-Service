@@ -5,6 +5,7 @@
 #include "Interior.h"
 #include "Lift.h"
 #include "Gym.h"
+#include "Seats.h"
 #include "Team.h"
 #include "Utils/Audio.h"
 
@@ -88,7 +89,7 @@ void Mod::Update(int dt)
     m_TimePassed += dt;
 
     // While the menu or floating logo is being touched, the game ignores those swipes
-    Input::SetGameTouchBlocked(Menu::m_Visible || Branding::IsHoldingLogo() || Ops::IsTouching() || Team::IsTouching() || Gym::IsTouching());
+    Input::SetGameTouchBlocked(Menu::m_Visible || Branding::IsHoldingLogo() || Ops::IsTouching() || Team::IsTouching() || Gym::IsTouching() || Seats::IsTouching());
 
     if (!m_HasCleoInitialized && CleoFunctions::PLAYER_DEFINED(0))
     {
@@ -119,6 +120,7 @@ void Mod::Update(int dt)
     Interior::Update(dt);
     Lift::Update(dt);
     Gym::Update(dt);
+    Seats::Update(dt);
     Audio::Update((userPaused && *userPaused) || (codePaused && *codePaused));
     Kit::Update();
 

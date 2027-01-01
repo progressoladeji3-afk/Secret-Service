@@ -1,4 +1,5 @@
 #include "../Gym.h"
+#include "../Seats.h"
 #include "../Ops.h"
 #include "../Hq.h"
 #include "../Team.h"
@@ -158,6 +159,7 @@ void Branding::Init()
         Ops::Draw();
         Team::Draw();
         Gym::Draw();
+        Seats::Draw();
         CustomUI::Draw();
         Branding::DrawFloatingLogo();
     });

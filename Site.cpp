@@ -55,6 +55,42 @@ namespace
         return s_ScatterObjects(self, triangle);
     }
 
+    // the swaying grass is not drawn while CJ is at the headquarters
+    bool s_AtHQ = false;
+    void (*s_DrawGrass)() = nullptr;
+    void DrawGrass() { if (!s_AtHQ) s_DrawGrass(); }
+
+    // small plants the game scatters are ordinary objects: hide those on our ground
+    Pool** s_Objects = nullptr;
+    uint8_t* (*s_GetObject)(int) = nullptr;
+    int s_Reported = 0;
+    void Report(const char* kind, int model, const float* p)
+    {
+        if (s_Reported >= 60 || (model >= 18600 && model <= 18700) || !InsideLot(p[0], p[1])) return;
+        ++s_Reported;
+        Log::Info(std::string("Site: on our ground: ") + kind + " model " + std::to_string(model) + " at " +
+                  std::to_string((int)p[0]) + " " + std::to_string((int)p[1]) + " " + std::to_string((int)p[2]));
+    }
+    void HidePlants()
+    {
+        Pool* pool = s_Objects ? *s_Objects : nullptr;
+        if (!pool || !s_GetObject || !pool->flags || pool->size <= 0 || pool->size > 5000) return;
+        static bool listed = false;
+        for (int i = 0; i < pool->size; ++i)
+        {
+            if (pool->flags[i] & 0x80) continue;
+            uint8_t* entity = s_GetObject((i << 8) | pool->flags[i]);
+            if (!entity) continue;
+            const int model = *(uint16_t*)(entity + MODEL_OFFSET);
+            uint8_t* matrix = *(uint8_t**)(entity + MATRIX_OFFSET);
+            const float* p = (const float*)(matrix ? matrix + 0x30 : entity + 4);
+            if (!listed) Report("object", model, p);
+            if (model >= 615 && model <= 904 && InsideLot(p[0], p[1]))
+                *(uint32_t*)(entity + FLAGS_OFFSET) &= ~(USES_COLLISION | IS_VISIBLE);
+        }
+        listed = true;
+    }
+
     bool OnTheLot(int model, const float* p)
     {
         // trees, bushes, rocks and weeds
@@ -82,6 +118,9 @@ namespace
             if (!(flags & (USES_COLLISION | IS_VISIBLE))) continue;
             uint8_t* matrix = *(uint8_t**)(entity + MATRIX_OFFSET);
             const float* position = (const float*)(matrix ? matrix + 0x30 : entity + 4);
+            static int passes = 0;
+            if (passes < 2) Report("map", model, position);
+            if (i == pool->size - 1) ++passes;
             if (!OnTheLot(model, position)) continue;
             flags &= ~(USES_COLLISION | IS_VISIBLE);
             if (s_WorldRemove) s_WorldRemove(entity);
@@ -154,6 +193,12 @@ void Site::Install(void* hGTASA)
     void* scatter = (void*)aml->GetSym(hGTASA, "_ZN14CProcObjectMan20ProcessTriangleAddedEP12CPlantLocTri");
     if (scatter) aml->Hook(scatter, (void*)ScatterObjects, (void**)&s_ScatterObjects);
     Log::Info(std::string("Site: grass hook ") + (add ? "on" : "not found") + ", plants hook " + (scatter ? "on" : "not found"));
+    void* grass = (void*)aml->GetSym(hGTASA, "_ZN9CPlantMgr6RenderEv");
+    if (grass) aml->Hook(grass, (void*)DrawGrass, (void**)&s_DrawGrass);
+    s_Objects = (Pool**)aml->GetSym(hGTASA, "_ZN6CPools14ms_pObjectPoolE");
+    s_GetObject = (uint8_t* (*)(int))aml->GetSym(hGTASA, "_ZN6CPools9GetObjectEi");
+    Log::Info(std::string("Site: grass drawing ") + (grass ? "hooked" : "not found") + ", object pool " +
+              (s_Objects && s_GetObject ? "found" : "not found"));
     if (!s_Buildings) Log::Error("Site: missing symbol: building pool");
     if (!s_Dummies) Log::Error("Site: missing symbol: dummy pool");
     if (!s_WorldRemove) Log::Error("Site: missing symbol: world remove");
@@ -178,5 +223,7 @@ void Site::Update(int dt)
     }
 
     const CVector p = CleoFunctions::GET_PLAYER_POSITION();
+    s_AtHQ = fabsf(p.x + 105.0f) < 110.0f && fabsf(p.y - 1378.0f) < 110.0f;
+    if (s_AtHQ) HidePlants();
     if (fabsf(p.x + 90.0f) < 250.0f && fabsf(p.y - 1378.0f) < 250.0f) ClearLot();
 }

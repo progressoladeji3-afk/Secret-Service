@@ -633,12 +633,8 @@ static void DrawDept()
     {
         DrawMenuItem(y, false, "~w~Security Briefings", "~y~Latest security updates",
                      false, "", []() { Menu::ShowNotification("Briefings — soon"); }, 54.0f, 6.0f, Icon::Document);
-        DrawMenuItem(y, true, "~w~Training Programs", "~y~Preview next rank kit (test)",
-                     false, "", []() { Mod::PreviewNextKit(); Menu::Close(); }, 54.0f, 6.0f, Icon::Target);
         DrawMenuItem(y, false, "~w~Equipment Access", "~y~Wear your rank uniform and guns",
                      false, "", []() { Mod::WearSuit(); Menu::Close(); }, 54.0f, 6.0f, Icon::Gear);
-        DrawMenuItem(y, true, "~w~Special Transport", "~y~Set reception here (inside HQ)",
-                     false, "", []() { Hq::PlaceNext(); Menu::Close(); }, 54.0f, 6.0f, Icon::Car);
         DrawMenuItem(y, false, "~w~Emergency Support", "~y~Immediate assistance",
                      false, "", []() { Menu::ShowNotification("Emergency support — soon"); }, 54.0f, 6.0f, Icon::Radio);
     }

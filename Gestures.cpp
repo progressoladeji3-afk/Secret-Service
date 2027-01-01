@@ -1,5 +1,6 @@
 #include "Gestures.h"
 #include "Utils/Audio.h"
+#include "Team.h"
 #include "Utils/CleoFunctions.h"
 
 #include <cmath>
@@ -20,7 +21,9 @@ void Gestures::OnLine(const std::string& line, int speaker, int ms)
     {
         // "radio" lines are dispatch calling that agent: hand to the ear
         const bool radio = line.compare(0, 5, "radio") == 0;
-        CleoFunctions::PLAY_ANIM(speaker, radio ? "phone_talk" : "IDLE_chat", ms);
+        if (speaker == Team::Receptionist()) // seated: head and hands only
+            CleoFunctions::PLAY_UPPER_ANIM(speaker, "IDLE_chat", ms);
+        else CleoFunctions::PLAY_ANIM(speaker, radio ? "phone_talk" : "IDLE_chat", ms);
     }
 }
 

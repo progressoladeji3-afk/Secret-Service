@@ -530,6 +530,28 @@ bool CleoFunctions::CHAR_PLAYING_ANIM(int handle, const char* anim)
     return CHAR_ALIVE(handle) && sautils->ScriptCommand(&scm_IS_CHAR_PLAYING_ANIM, handle, anim);
 }
 
+static DEFOPCODE(070A, TASK_PICK_UP_OBJECT, iifffiissi);
+static DEFOPCODE(09A0, TASK_PICK_UP_SECOND_OBJECT, iifffiissi);
+
+void CleoFunctions::UNSEAT(int handle)
+{
+    if (!CHAR_ALIVE(handle)) return;
+    sautils->ScriptCommand(&scm_FREEZE_CHAR_POSITION, handle, 0);
+    sautils->ScriptCommand(&scm_SET_CHAR_COLLISION, handle, 1);
+}
+
+void CleoFunctions::HOLD_OBJECT(int handle, int object, int bone)
+{
+    if (CHAR_ALIVE(handle) && object)
+        sautils->ScriptCommand(&scm_TASK_PICK_UP_OBJECT, handle, object, 0.0f, 0.0f, 0.0f, bone, 16, "NULL", "NULL", -1);
+}
+
+void CleoFunctions::HOLD_OBJECT_LEFT(int handle, int object)
+{
+    if (CHAR_ALIVE(handle) && object)
+        sautils->ScriptCommand(&scm_TASK_PICK_UP_SECOND_OBJECT, handle, object, 0.0f, 0.0f, 0.0f, 5, 16, "NULL", "NULL", -1);
+}
+
 void CleoFunctions::TELEPORT(int handle, float x, float y, float z, float heading)
 {
     if (!CHAR_EXISTS(handle)) return;

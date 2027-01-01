@@ -8,7 +8,8 @@
 
 static const int BADGE = 18651;
 static const float FRONT = 30.0f, BACK = 44.0f, HALF = 21.0f; // the building
-static const float DESK = 37.2f, BEHIND_DESK = 40.5f;
+static const float DESK = 37.2f, BEHIND_DESK = 39.85f;
+static const float MARKER_X = -0.9f, CHAIR_X = 0.5f;
 
 static int s_DeskSphere = 0, s_Badge = 0;
 static float s_Turn = 0.0f;
@@ -27,14 +28,14 @@ bool Interior::Inside()
 
 void Interior::ReceptionPoint(float& x, float& y, float& z)
 {
-    Compound::Spot(0.0f, DESK, x, y);
+    Compound::Spot(MARKER_X, DESK, x, y);
     z = Compound::Floor() + 1.0f;
 }
 
 void Interior::ReceptionistPoint(float& x, float& y, float& z, float& heading)
 {
-    Compound::Spot(0.0f, BEHIND_DESK, x, y);
-    z = Compound::Floor() + 0.5f; // on the dais
+    Compound::Spot(CHAIR_X, BEHIND_DESK, x, y);
+    z = Compound::Floor() + 0.06f;
     heading = Compound::Heading() + 180.0f;
 }
 
@@ -50,7 +51,6 @@ static Spot s_Spots[] = {
     {   9.75f, 4.0f, false, NOTE,      "Data Center: systems secure. No intrusions found.", false },
     { -17.25f, 3.8f, false, NOTE,      "Evidence Room: chain of custody logged.", false },
     {  -9.75f, 4.5f, false, NOTE,      "Administrative Offices: your file is up to date.", false },
-    { -18.5f,  4.4f, true,  NOTE,      "Director's Office: the Director expects your best, Agent.", false },
 };
 
 static void UseSpot(const Spot& s, int actor)
@@ -84,7 +84,7 @@ static void Clear()
 static void Marker(int dt)
 {
     float x, y;
-    Compound::Spot(0.0f, DESK, x, y);
+    Compound::Spot(MARKER_X, DESK, x, y);
     if (!s_DeskSphere) s_DeskSphere = CleoFunctions::CREATE_SPHERE(x, y, Compound::Floor(), 1.2f);
     if (s_Badge && !CleoFunctions::OBJECT_EXISTS(s_Badge)) s_Badge = 0;
     if (!s_Badge)
