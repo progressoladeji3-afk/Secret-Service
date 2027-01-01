@@ -53,6 +53,7 @@ SSQ_PICTURE(ssq_radar)
 SSQ_PICTURE(ssq_screen)
 SSQ_PICTURE(ssq_rack)
 SSQ_PICTURE(ssq_glass)
+SSQ_PICTURE(ssq_tint)
 SSQ_PICTURE(ssq_vwall)
 SSQ_PICTURE(ssq_maps)
 SSQ_PICTURE(ssq_fridge)
@@ -104,6 +105,7 @@ namespace
         SSQ_ENTRY(ssq_screen),
         SSQ_ENTRY(ssq_rack),
         SSQ_ENTRY(ssq_glass),
+        SSQ_ENTRY(ssq_tint),
         SSQ_ENTRY(ssq_vwall),
         SSQ_ENTRY(ssq_maps),
         SSQ_ENTRY(ssq_fridge),
