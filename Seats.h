@@ -7,4 +7,5 @@ public:
     static void Update(int dt);
     static void Draw();
     static bool IsTouching();
+    static bool IsSitting();
 };

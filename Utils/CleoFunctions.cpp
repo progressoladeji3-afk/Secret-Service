@@ -442,6 +442,15 @@ bool CleoFunctions::CHAR_IN_CAR(int handle, int car)
     return CHAR_ALIVE(handle) && CAR_EXISTS(car) && sautils->ScriptCommand(&scm_IS_CHAR_IN_CAR, handle, car);
 }
 
+static DEFOPCODE(01C0, GET_WANTED_LEVEL, iv);
+
+int CleoFunctions::GET_WANTED_LEVEL(int playerId)
+{
+    int level = 0;
+    if (sautils) sautils->ScriptCommand(&scm_GET_WANTED_LEVEL, playerId, &level);
+    return level;
+}
+
 int CleoFunctions::CREATE_PARKED_CAR(int model, float x, float y, float z, float heading)
 {
     if (!sautils) return 0;

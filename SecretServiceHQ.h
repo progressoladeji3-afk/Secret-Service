@@ -11,6 +11,7 @@ enum class RecruitState
 {
     None,
     WaitingChoice,
+    Reviewing,
     Accepted,
     Declined
 };
@@ -42,6 +43,7 @@ public:
     static bool IsPlayerNearHQ();
     static void OpenRecruitmentPrompt();
     static void AcceptRecruitment();
+    static void SubmitApplication();
     static void DeclineRecruitment();
     static bool IsWaitingForRecruitChoice();
 };

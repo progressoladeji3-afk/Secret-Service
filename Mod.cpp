@@ -18,6 +18,7 @@
 #include "SecretServiceHQ.h"
 #include "Compound.h"
 #include "Site.h"
+#include "Sit.h"
 #include "Menu/Menu.h"
 #include "Menu/Draw.h"
 
@@ -116,6 +117,7 @@ void Mod::Update(int dt)
     Team::Update(dt);
     Compound::Update(dt);
     Site::Update(dt);
+    if (m_HasCleoInitialized) Sit::Update(dt);
     Hq::Update(dt);
     Interior::Update(dt);
     Lift::Update(dt);

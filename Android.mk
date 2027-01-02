@@ -16,7 +16,7 @@ LOCAL_SRC_FILES  := main.cpp \
                     Interior.cpp \
                     Lift.cpp \
                     Gym.cpp \
-                    Seats.cpp \
+                    Seats.cpp Sit.cpp \
                     AgentProfile.cpp \
                     SecretServiceHQ.cpp \
                     Menu/Menu.cpp \

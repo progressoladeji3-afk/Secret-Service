@@ -43,6 +43,7 @@ public:
     static bool OBJECT_EXISTS(int handle);
     static float GET_PLAYER_HEADING(int playerId);
     static void DELETE_CAR(int handle);
+    static int GET_WANTED_LEVEL(int playerId);
     static void MOVE_CAR(int car, float x, float y, float z, float heading);     // z = the ground under it
     static void CAR_COORDINATES(int car, float* x, float* y, float* z);
     static void BOARD_CAR(int handle, int car, int ms);                          // walk over and take the wheel

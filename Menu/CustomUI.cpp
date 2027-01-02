@@ -475,11 +475,11 @@ static void DrawRecruitment()
     {
         DrawButton(g_PX + 40, by, 200, 40, "APPLY NOW", COL_GOLD, []() {
             if (SecretServiceHQ::IsWaitingForRecruitChoice())
-                SecretServiceHQ::AcceptRecruitment();
+                SecretServiceHQ::SubmitApplication();
+            else if (SecretServiceHQ::m_RecruitState == RecruitState::Reviewing)
+                Menu::ShowNotification("Your application is under review. Please wait.");
             else
-                Mod::JoinAgency();
-            Menu::ShowNotification("Welcome, Junior Agent.");
-            Menu::OpenMain();
+                Menu::ShowNotification("Apply at the reception desk in headquarters.");
         }, CRGBA(8, 22, 60, 255));
         DrawButton(g_PX + g_PW - 220, by, 180, 40, "~w~CANCEL", COL_NAVY_ROW, []() {
             if (SecretServiceHQ::IsWaitingForRecruitChoice())

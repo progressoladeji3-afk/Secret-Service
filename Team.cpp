@@ -1,4 +1,5 @@
 #include "Team.h"
+#include "Sit.h"
 #include "Mod.h"
 #include "Ops.h"
 #include "Interior.h"
@@ -35,30 +36,18 @@ static Member HQ_MEMBERS[] = {
     { 165, 0.0f, 0.0f, 0.0f, false },
     { 163, 0.0f, 0.0f, 0.0f, false },
     { 286, 0.0f, 0.0f, 0.0f, false },
-    { 166, 0.0f, 0.0f, 0.0f, false },
-    { 285, 0.0f, 0.0f, 0.0f, false },
-    { 165, 0.0f, 0.0f, 0.0f, false },
-    { 163, 0.0f, 0.0f, 0.0f, false },
-    { 286, 0.0f, 0.0f, 0.0f, false },
-    { 166, 0.0f, 0.0f, 0.0f, false },
 };
-static const int HQ_COUNT = 10;
+static const int HQ_COUNT = 4;  // few, so the compound does not lag
+static const int STROLLER = 3;  // the one who walks out of the gate and back
 // Posts in the compound: x, y, facing (see Compound.h)
 static const float HQ_POSTS[HQ_COUNT][3] = {
     {  -4.5f, 22.0f, 180.0f }, // drive, facing the gate
     {   4.5f, 22.0f, 180.0f },
-    {  -4.0f, 24.0f, 270.0f }, // drive
     {   4.0f, 40.0f, 180.0f }, // by the door
-    { -15.0f, 30.0f,  90.0f }, // yards
-    {  15.0f, 30.0f, 270.0f },
-    {  -2.0f,  6.0f,   0.0f }, // these four stroll out of the gate and back
-    {   2.0f, 10.0f,   0.0f },
-    {  -9.0f, 34.0f,   0.0f },
-    {   9.0f, 34.0f,   0.0f },
+    {  -2.0f,  6.0f,   0.0f }, // strolls
 };
-// The other end of each stroll (the first six stay near their posts)
-static const float HQ_STROLL[4][2] = { { -2.0f, -9.0f }, { 2.0f, -9.0f }, { 9.0f, 34.0f }, { -9.0f, 34.0f } };
-static bool s_Out[4] = {};
+static const float HQ_STROLL[2] = { -2.0f, -9.0f }; // the other end of the stroll
+static bool s_Out = false;
 
 static Member SQUARE_MEMBERS[] = {
     { 166,  -8.0f,   4.0f,  90.0f, false },
@@ -93,7 +82,9 @@ static const Route ROUTES[] = {
     { true,   15.0f,  1.4f,  19.0f,  1.4f }, // communications window
 };
 static bool s_Heading_[8] = {};
-static bool s_Welcomed = false;
+static int s_Attend = 0; // the receptionist is to look at CJ this long
+
+static bool Rests(const char* anim) { return anim[0] == 'S' || anim[0] == 'F'; }
 
 // Staff at their work: where (metres across, back from the glass), facing
 // (relative to the building; 0 looks in from the glass) and what they do
@@ -138,13 +129,14 @@ static const Job JOBS[] = {
 };
 static const int JOB_COUNT = sizeof(JOBS) / sizeof(JOBS[0]);
 static const int LIFTER = 22;             // index of the weightlifter above
-static const int AT_ONCE = 14;            // only the nearest are kept, for speed
-static const float SHOW = 22.0f, HIDE = 27.0f;
+static const int AT_ONCE = 8;             // only the nearest are kept, for speed
+static const float SHOW = 18.0f, HIDE = 23.0f;
 static int s_Workers[JOB_COUNT] = {};
 static int s_WorkTick = 0, s_AnimTick = 0;
 
 static void Dismiss(int& handle)
 {
+    if (handle) Sit::Forget(handle);
     if (handle && CleoFunctions::CHAR_EXISTS(handle)) CleoFunctions::DELETE_CHAR(handle);
     handle = 0;
 }
@@ -182,7 +174,7 @@ static void Work(int dt, const CVector& player)
             else
             {
                 ++count;
-                if (refresh && CleoFunctions::ANIMS_READY(job.ifp))
+                if (refresh && !(job.sit && Rests(job.anim)) && CleoFunctions::ANIMS_READY(job.ifp))
                 {
                     if (!job.sit && job.anim[0] == 'C') // standing about: vary it
                     {
@@ -209,11 +201,12 @@ static void Work(int dt, const CVector& player)
     CleoFunctions::MARK_MODEL_AS_NO_LONGER_NEEDED(job.model);
     if (job.sit) CleoFunctions::SEAT(handle);
     else CleoFunctions::SET_CHAR_STAY(handle, true);
-    CleoFunctions::PLAY_ANIM_LOOP(handle, job.anim, job.ifp);
+    if (job.sit && Rests(job.anim)) Sit::Relax(handle, job.anim, job.ifp);
+    else CleoFunctions::PLAY_ANIM_LOOP(handle, job.anim, job.ifp);
 }
 
 static Site s_HQ = { 0.0f, 0.0f, 0.0f, HQ_MEMBERS, HQ_COUNT, false, 0 };
-static Site s_Lobby = { 0.0f, 0.0f, 0.0f, LOBBY_MEMBERS, 8, false, 0 };
+static Site s_Lobby = { 0.0f, 0.0f, 0.0f, LOBBY_MEMBERS, 5, false, 0 };
 static Site s_Square = { 1479.0f, -1673.0f, 13.1f, SQUARE_MEMBERS, 6, false, 0 };
 
 static const char* CHAT[5][2] = {
@@ -355,7 +348,7 @@ static void Behave(Site& s, int dt, const CVector& player)
     Member& m = s.members[Rand(0, s.count - 1)];
     float x, y, z;
     if (m.receptionist || m.busy > 0 || m.handle == s_Greeter || !Position(m, x, y, z)) return;
-    if (s.members == HQ_MEMBERS && &m - s.members >= 6) return; // the strollers, see Stroll
+    if (s.members == HQ_MEMBERS && &m - s.members >= STROLLER) return; // the stroller, see Stroll
     s_Think = 500;
 
     const int roll = rand() % 10;
@@ -418,21 +411,18 @@ static void Behave(Site& s, int dt, const CVector& player)
     m.busy = Rand(4000, 8000);
 }
 
-// Four of the agents outside walk out through the gate, or across the drive, and back
+// One of the agents outside walks out through the gate and back
 static void Stroll(int dt)
 {
-    static int wait[4] = {};
-    for (int k = 0; k < 4; ++k)
-    {
-        Member& m = s_HQ.members[6 + k];
-        float x, y, z, tx, ty;
-        if ((wait[k] -= dt) > 0 || m.handle == s_Greeter || !Position(m, x, y, z)) continue;
-        const float* to = s_Out[k] ? HQ_STROLL[k] : HQ_POSTS[6 + k];
-        Compound::World(to[0], to[1], tx, ty);
-        if (Distance(x, y, tx, ty) < 1.5f) { s_Out[k] = !s_Out[k]; wait[k] = Rand(1000, 4000); continue; }
-        CleoFunctions::WALK_TO(m.handle, tx, ty, z);
-        wait[k] = 6500; // the walk order lasts seven seconds
-    }
+    static int wait = 0;
+    Member& m = s_HQ.members[STROLLER];
+    float x, y, z, tx, ty;
+    if ((wait -= dt) > 0 || m.handle == s_Greeter || !Position(m, x, y, z)) return;
+    const float* to = s_Out ? HQ_STROLL : HQ_POSTS[STROLLER];
+    Compound::World(to[0], to[1], tx, ty);
+    if (Distance(x, y, tx, ty) < 1.5f) { s_Out = !s_Out; wait = Rand(1000, 4000); return; }
+    CleoFunctions::WALK_TO(m.handle, tx, ty, z);
+    wait = 6500; // the walk order lasts seven seconds
 }
 
 // Indoors the staff keep to their routes, stopping now and then
@@ -565,7 +555,8 @@ static void UpdateCivilian(int dt, const CVector& player)
     }
 }
 
-void Team::Welcome(bool agent)
+// She stays in her chair: stops typing, turns to CJ and says her line
+void Team::DeskSay(const char* line, int ms)
 {
     int speaker = Audio::RADIO;
     float x, y, z;
@@ -574,9 +565,18 @@ void Team::Welcome(bool agent)
         speaker = LOBBY_MEMBERS[0].handle;
         const CVector p = CleoFunctions::GET_PLAYER_POSITION();
         CleoFunctions::SET_CHAR_HEADING(speaker, atan2f(-(p.x - x), p.y - y) * 57.2958f);
+        CleoFunctions::PLAY_ANIM_LOOP(speaker, "OFF_Sit_Idle_Loop", "INT_OFFICE");
     }
-    s_Welcomed = true;
-    Audio::Say(agent ? "welcome" : "visitor", speaker);
+    s_Attend = ms;
+    Audio::Say(line, speaker);
+}
+
+void Team::Welcome(bool agent)
+{
+    static bool greeted = false; // once each time the game is played
+    if (greeted) return;
+    greeted = true;
+    DeskSay(agent ? "welcome" : "visitor", 7000);
 }
 
 // Brings the outdoor posts to wherever the headquarters stands
@@ -636,9 +636,6 @@ void Team::Update(int dt)
         }
         Spawn(s_Lobby, true);
     }
-    static bool wasInside = false;
-    if (inside && !wasInside && s_Lobby.spawned) Team::Welcome(Mod::m_IsAgent);
-    wasInside = inside;
 
     // The job site is staffed while you have the assignment
     const float sq = Distance(player.x, player.y, s_Square.x, s_Square.y);
@@ -657,7 +654,7 @@ void Team::Update(int dt)
         static int sit = 0, facing = 0;
         const int desk = s_Lobby.members[0].handle;
         if (facing > 0 && (facing -= dt) <= 0 && desk) CleoFunctions::SET_CHAR_HEADING(desk, Compound::Heading() + 180.0f);
-        if (s_Welcomed) { facing = 7000; s_Welcomed = false; sit = 7000; }
+        if (s_Attend > 0) { facing = sit = s_Attend; s_Attend = 0; }
         if ((sit -= dt) <= 0 && desk)
         {
             sit = 5000;

@@ -1,5 +1,8 @@
 #include "SecretServiceHQ.h"
 #include "Compound.h"
+#include "Seats.h"
+#include "AgentProfile.h"
+#include "Utils/Audio.h"
 #include "Mod.h"
 #include "AgentProfile.h"
 #include "Menu/Menu.h"
@@ -62,6 +65,62 @@ bool SecretServiceHQ::IsWaitingForRecruitChoice()
     return m_RecruitState == RecruitState::WaitingChoice;
 }
 
+// The application: sent to Recruitment, answered after half a minute
+static int s_Waited = 0, s_CalledFor = 0;
+static bool s_Called = false, s_Reminded = false;
+static const int REVIEW_MS = 30000;
+
+void SecretServiceHQ::SubmitApplication()
+{
+    if (m_RecruitState != RecruitState::WaitingChoice || Mod::m_IsAgent) return;
+    m_RecruitState = RecruitState::Reviewing;
+    m_RecruitmentOpen = false;
+    s_Waited = s_CalledFor = 0;
+    s_Called = s_Reminded = false;
+    Menu::Close();
+    Team::DeskSay("applied", 9000);
+    Menu::ShowNotification("Application sent to Recruitment and Applicant Screening. Take a seat.", 6000);
+    Log::Info("Recruitment: application under review");
+}
+
+static void Review(int dt)
+{
+    const bool inside = Interior::Inside();
+    if (!s_Called)
+    {
+        s_Waited += dt;
+        if (s_Waited < REVIEW_MS || !inside || Audio::Busy()) return;
+        s_Called = true;
+        s_CalledFor = 0;
+        s_Reminded = false;
+        Team::DeskSay("results", 5000);
+        return;
+    }
+    if (!inside) { s_Called = false; return; } // she calls again when he is back
+    s_CalledFor += dt;
+
+    if (SecretServiceHQ::m_PlayerNearHQ && !Seats::IsSitting())
+    {
+        if (Audio::Busy()) return;
+        // the record decides: no wanted stars and no bad reputation
+        const bool approved = CleoFunctions::GET_WANTED_LEVEL(0) == 0 && AgentProfile::m_Reputation >= 0;
+        Team::DeskSay(approved ? "approved" : "declined", 11000);
+        SecretServiceHQ::m_RecruitState = approved ? RecruitState::Accepted : RecruitState::Declined;
+        Log::Info(approved ? "Recruitment: ACCEPTED" : "Recruitment: not approved");
+        if (approved)
+        {
+            s_AgentInMarker = true; // no menu over her words
+            Mod::JoinAgency();
+        }
+        return;
+    }
+    if (!s_Reminded && s_CalledFor > 12000 && !Audio::Busy())
+    {
+        s_Reminded = true;
+        Team::DeskSay("comeover", 6000);
+    }
+}
+
 void SecretServiceHQ::Update(int dt)
 {
     if (!m_Initialized) return;
@@ -90,6 +149,12 @@ void SecretServiceHQ::Update(int dt)
 
     if (m_PlayerNearHQ)
         Branding::UnlockFloatingLogo();
+
+    if (m_RecruitState == RecruitState::Reviewing)
+    {
+        Review(dt);
+        return;
+    }
 
     if (Mod::m_IsAgent)
     {
@@ -201,7 +266,7 @@ bool SecretServiceHQ::IsPlayerNearHQ()
     CVector playerPos = CleoFunctions::GET_PLAYER_POSITION();
     float x, y, z;
     Interior::ReceptionPoint(x, y, z);
-    return CleoFunctions::DISTANCE_BETWEEN_POINTS(playerPos.x, playerPos.y, playerPos.z, x, y, z) < 1.8f;
+    return CleoFunctions::DISTANCE_BETWEEN_POINTS(playerPos.x, playerPos.y, playerPos.z, x, y, z) < 1.3f; // at her desk, not on the sofa
 }
 
 void SecretServiceHQ::OpenRecruitmentPrompt()

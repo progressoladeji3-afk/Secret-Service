@@ -1,4 +1,5 @@
 #include "Seats.h"
+#include "Sit.h"
 #include "Compound.h"
 #include "Interior.h"
 #include "Mod.h"
@@ -35,7 +36,7 @@ static const Seat SEATS[] = {
 static const int COUNT = sizeof(SEATS) / sizeof(SEATS[0]);
 
 static int s_Sitting = -1, s_Near = -1;
-static int s_Again = 0, s_Pressing = 0;
+static int s_Pressing = 0;
 static CVector s_Before = { 0, 0, 0 };
 
 struct Box { float x, y, w, h; };
@@ -50,7 +51,7 @@ static Box Button()
 }
 static bool In(const Box& b, float x, float y) { return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; }
 
-static void Sit(int i, int actor)
+static void TakeSeat(int i, int actor)
 {
     const Seat& seat = SEATS[i];
     s_Before = CleoFunctions::GET_PLAYER_POSITION();
@@ -59,19 +60,20 @@ static void Sit(int i, int actor)
     CleoFunctions::MOVE_CHAR(actor, x, y, Compound::Floor() + 0.06f + (seat.up ? Interior::UPSTAIRS : 0.0f));
     CleoFunctions::SET_CHAR_HEADING(actor, Compound::Heading() + seat.heading);
     CleoFunctions::SEAT(actor);
+    Sit::Relax(actor, "SEAT_idle", "PED");
     s_Sitting = i;
-    s_Again = 0;
 }
 
 static void Stand(int actor)
 {
+    Sit::Forget(actor);
     CleoFunctions::UNSEAT(actor);
     CleoFunctions::PLAY_ANIM_FROM(actor, "IDLE_stance", "PED", 200);
     CleoFunctions::MOVE_CHAR(actor, s_Before.x, s_Before.y, s_Before.z - 1.0f);
     s_Sitting = -1;
 }
 
-void Seats::Update(int dt)
+void Seats::Update(int)
 {
     s_Near = -1;
     if (!Mod::m_HasCleoInitialized || !CleoFunctions::PLAYER_DEFINED(0)) return;
@@ -81,9 +83,7 @@ void Seats::Update(int dt)
     const CVector p = CleoFunctions::GET_PLAYER_POSITION();
     if (s_Sitting >= 0)
     {
-        if (!CleoFunctions::CHAR_ALIVE(actor) || !Interior::Inside()) { CleoFunctions::UNSEAT(actor); s_Sitting = -1; return; }
-        CleoFunctions::ANIMS_READY("PED");
-        if ((s_Again -= dt) <= 0) { s_Again = 3000; CleoFunctions::PLAY_ANIM_LOOP(actor, "SEAT_idle", "PED"); }
+        if (!CleoFunctions::CHAR_ALIVE(actor) || !Interior::Inside()) { Sit::Forget(actor); CleoFunctions::UNSEAT(actor); s_Sitting = -1; return; }
     }
     else if (Interior::Inside())
     {
@@ -113,7 +113,7 @@ void Seats::Update(int dt)
     if (s_Pressing && shown && In(box, tx, ty))
     {
         if (s_Sitting >= 0) Stand(actor);
-        else Sit(s_Near, actor);
+        else TakeSeat(s_Near, actor);
     }
     s_Pressing = 0;
 }
@@ -132,3 +132,5 @@ void Seats::Draw()
 }
 
 bool Seats::IsTouching() { return s_Pressing != 0; }
+
+bool Seats::IsSitting() { return s_Sitting >= 0; }

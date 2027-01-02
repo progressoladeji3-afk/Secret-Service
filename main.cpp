@@ -19,6 +19,7 @@
 #include "PoolFix.h"
 #include "HqTextures.h"
 #include "Site.h"
+#include "Sit.h"
 #include "Utils/Input.h"
 #include "opcodes.h"
 
@@ -164,6 +165,7 @@ extern "C" void OnModLoad()
 
     PoolFix::Install(hGTASA);
     Site::Install(hGTASA);
+    Sit::Install(hGTASA);
     HqTextures::Install(hGTASA);
     Compound::SetModelTable((void**)aml->GetSym(hGTASA, "_ZN10CModelInfo16ms_modelInfoPtrsE"));
     SET_TO(pVehiclePool, aml->GetSym(hGTASA, "_ZN6CPools15ms_pVehiclePoolE"));
