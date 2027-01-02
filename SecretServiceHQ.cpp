@@ -104,7 +104,7 @@ static void Review(int dt)
         if (Audio::Busy()) return;
         // the record decides: no wanted stars and no bad reputation
         const bool approved = CleoFunctions::GET_WANTED_LEVEL(0) == 0 && AgentProfile::m_Reputation >= 0;
-        Team::DeskSay(approved ? "approved" : "declined", 11000);
+        Team::DeskSay(approved ? "approved" : "rejected", 11000);
         SecretServiceHQ::m_RecruitState = approved ? RecruitState::Accepted : RecruitState::Declined;
         Log::Info(approved ? "Recruitment: ACCEPTED" : "Recruitment: not approved");
         if (approved)

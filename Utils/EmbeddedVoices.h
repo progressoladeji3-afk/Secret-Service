@@ -69905,7 +69905,7 @@ static const unsigned char ss_voice_approved_1[] = {
 222,34,81,229,114,213,22,53,74,43,120,206,36,32,21,30,232,249,37,17,0,28,0,0,
 0,0,14,
 };
-static const unsigned char ss_voice_declined_1[] = {
+static const unsigned char ss_voice_rejected_1[] = {
 79,103,103,83,0,2,0,0,0,0,0,0,0,0,79,140,13,25,0,0,0,0,124,61,
 51,143,1,30,1,118,111,114,98,105,115,0,0,0,0,1,34,86,0,0,0,0,0,0,
 30,157,0,0,0,0,0,0,169,1,79,103,103,83,0,0,0,0,0,0,0,0,0,0,
@@ -71836,7 +71836,7 @@ static const EmbeddedVoice SS_VOICES[] = {
     { "return_1", ss_voice_return_1, sizeof(ss_voice_return_1) },
     { "secure_1", ss_voice_secure_1, sizeof(ss_voice_secure_1) },
     { "promoted_1", ss_voice_promoted_1, sizeof(ss_voice_promoted_1) },
-    { "declined_1", ss_voice_declined_1, sizeof(ss_voice_declined_1) },
+    { "declined_1", ss_voice_rejected_1, sizeof(ss_voice_rejected_1) },
     { "failed_1", ss_voice_failed_1, sizeof(ss_voice_failed_1) },
     { "statusjob_1", ss_voice_statusjob_1, sizeof(ss_voice_statusjob_1) },
     { "statusfree_1", ss_voice_statusfree_1, sizeof(ss_voice_statusfree_1) },
@@ -71906,5 +71906,5 @@ static const EmbeddedVoice SS_VOICES[] = {
     { "results_1", ss_voice_results_1, sizeof(ss_voice_results_1) },
     { "comeover_1", ss_voice_comeover_1, sizeof(ss_voice_comeover_1) },
     { "approved_1", ss_voice_approved_1, sizeof(ss_voice_approved_1) },
-    { "declined_1", ss_voice_declined_1, sizeof(ss_voice_declined_1) },
+    { "rejected_1", ss_voice_rejected_1, sizeof(ss_voice_rejected_1) },
 };
