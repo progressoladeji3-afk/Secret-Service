@@ -394,6 +394,54 @@ void CleoFunctions::PLAY_UPPER_ANIM(int handle, const char* anim, int ms)
         sautils->ScriptCommand(&scm_TASK_PLAY_ANIM_SECONDARY, handle, anim, "PED", 4.0f, 1, 0, 0, 0, ms);
 }
 
+static DEFOPCODE(00AA, GET_CAR_COORDINATES, ivvv);
+static DEFOPCODE(00AB, SET_CAR_COORDINATES, ifff);
+static DEFOPCODE(05CB, TASK_ENTER_CAR_AS_DRIVER, iii);
+static DEFOPCODE(05CD, TASK_LEAVE_CAR, ii);
+static DEFOPCODE(036A, WARP_CHAR_INTO_CAR, ii);
+static DEFOPCODE(00A8, CAR_WANDER_RANDOMLY, i);
+static DEFOPCODE(00AD, SET_CAR_CRUISE_SPEED, if);
+static DEFOPCODE(00DB, IS_CHAR_IN_CAR, ii);
+
+void CleoFunctions::MOVE_CAR(int car, float x, float y, float z, float heading)
+{
+    if (!CAR_EXISTS(car)) return;
+    sautils->ScriptCommand(&scm_SET_CAR_COORDINATES, car, x, y, z);
+    sautils->ScriptCommand(&scm_SET_CAR_HEADING, car, heading);
+}
+
+void CleoFunctions::CAR_COORDINATES(int car, float* x, float* y, float* z)
+{
+    if (CAR_EXISTS(car)) sautils->ScriptCommand(&scm_GET_CAR_COORDINATES, car, x, y, z);
+}
+
+void CleoFunctions::BOARD_CAR(int handle, int car, int ms)
+{
+    if (CHAR_ALIVE(handle) && CAR_EXISTS(car)) sautils->ScriptCommand(&scm_TASK_ENTER_CAR_AS_DRIVER, handle, car, ms);
+}
+
+void CleoFunctions::WARP_INTO_CAR(int handle, int car)
+{
+    if (CHAR_ALIVE(handle) && CAR_EXISTS(car)) sautils->ScriptCommand(&scm_WARP_CHAR_INTO_CAR, handle, car);
+}
+
+void CleoFunctions::LEAVE_CAR(int handle, int car)
+{
+    if (CHAR_ALIVE(handle) && CAR_EXISTS(car)) sautils->ScriptCommand(&scm_TASK_LEAVE_CAR, handle, car);
+}
+
+void CleoFunctions::DRIVE_OFF(int car)
+{
+    if (!CAR_EXISTS(car)) return;
+    sautils->ScriptCommand(&scm_SET_CAR_CRUISE_SPEED, car, 12.0f);
+    sautils->ScriptCommand(&scm_CAR_WANDER_RANDOMLY, car);
+}
+
+bool CleoFunctions::CHAR_IN_CAR(int handle, int car)
+{
+    return CHAR_ALIVE(handle) && CAR_EXISTS(car) && sautils->ScriptCommand(&scm_IS_CHAR_IN_CAR, handle, car);
+}
+
 int CleoFunctions::CREATE_PARKED_CAR(int model, float x, float y, float z, float heading)
 {
     if (!sautils) return 0;

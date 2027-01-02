@@ -43,6 +43,13 @@ public:
     static bool OBJECT_EXISTS(int handle);
     static float GET_PLAYER_HEADING(int playerId);
     static void DELETE_CAR(int handle);
+    static void MOVE_CAR(int car, float x, float y, float z, float heading);     // z = the ground under it
+    static void CAR_COORDINATES(int car, float* x, float* y, float* z);
+    static void BOARD_CAR(int handle, int car, int ms);                          // walk over and take the wheel
+    static void WARP_INTO_CAR(int handle, int car);
+    static void LEAVE_CAR(int handle, int car);
+    static void DRIVE_OFF(int car);                                              // hand it to the traffic
+    static bool CHAR_IN_CAR(int handle, int car);
     static void RELEASE_CHAR(int handle);
     static int CIVILIAN_NEAR(float x, float y, float z, float radius); // 0 if none
     static int BLIP_FOR_CHAR(int handle);

@@ -8,8 +8,8 @@
 
 static const int BADGE = 18651;
 static const float FRONT = 30.0f, BACK = 44.0f, HALF = 21.0f; // the building
-static const float DESK = 37.2f, BEHIND_DESK = 39.85f;
-static const float MARKER_X = -0.9f, CHAIR_X = 0.5f;
+static const float DESK = 37.7f, BEHIND_DESK = 39.85f;
+static const float CHAIR_X = 0.5f, MARKER_X = CHAIR_X;  // the marker is right in front of her
 
 static int s_DeskSphere = 0, s_Badge = 0;
 static float s_Turn = 0.0f;
@@ -46,7 +46,6 @@ static Spot s_Spots[] = {
     {  19.0f,  5.0f, false, MEAL,      "Canteen: meal served, health restored.", false },
     {   9.75f, 4.0f, true,  ARMOUR,    "Training: body armour collected.", false },
     { -13.5f,  1.3f, true,  DESK_MENU, "Operations console.", false },
-    {  -8.5f,  6.8f, true,  DESK_MENU, "Briefing seats.", false },
     {  17.25f, 8.0f, true,  RADIO,     "Communications: radio check. All posts reading loud and clear.", false },
     {   9.75f, 4.0f, false, NOTE,      "Data Center: systems secure. No intrusions found.", false },
     { -17.25f, 3.8f, false, NOTE,      "Evidence Room: chain of custody logged.", false },

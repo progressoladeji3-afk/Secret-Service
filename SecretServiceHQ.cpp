@@ -23,7 +23,7 @@ bool SecretServiceHQ::m_RecruitmentOpen = false;
 RecruitState SecretServiceHQ::m_RecruitState = RecruitState::None;
 
 static const float PICKUP_Z_OFFSET = -0.95f;
-static const float HQ_NEAR_DIST = 2.2f;
+static const float HQ_NEAR_DIST = 1.2f;
 
 static int s_NearTimer = 0;
 static bool s_AgentInMarker = false;

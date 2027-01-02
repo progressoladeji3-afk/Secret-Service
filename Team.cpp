@@ -99,14 +99,15 @@ static bool s_Welcomed = false;
 // (relative to the building; 0 looks in from the glass) and what they do
 struct Job { int model; float x, back; bool up; float heading; const char* anim; const char* ifp; bool sit; };
 #define SIT_TYPE "OFF_Sit_Type_Loop", "INT_OFFICE", true
-#define SIT_IDLE "OFF_Sit_Idle_Loop", "INT_OFFICE", true
+#define SIT_IDLE "SEAT_idle", "PED", true        // relaxed, hands resting
+#define SIT_EAT "FF_Sit_Eat1", "FOOD", true
 static const Job JOBS[] = {
     // canteen: the server behind the counter and people at the tables
     { 150,  20.55f,  4.5f,  false,  90.0f, "Barman_idle", "BAR", false },
-    { 165,  15.55f,  2.9f,  false,   0.0f, SIT_IDLE },
-    { 163,  16.45f,  4.3f,  false, 180.0f, SIT_IDLE },
-    { 286,  15.55f,  6.9f,  false, 180.0f, SIT_IDLE },
-    { 164,  16.45f, 10.5f,  false,   0.0f, SIT_IDLE },
+    { 165,  15.55f,  2.9f,  false,   0.0f, SIT_EAT },
+    { 163,  16.45f,  4.3f,  false, 180.0f, SIT_EAT },
+    { 286,  15.55f,  6.9f,  false, 180.0f, SIT_EAT },
+    { 164,  16.45f, 10.5f,  false,   0.0f, SIT_EAT },
     // administration, data and evidence
     { 163, -11.5f,  11.0f,  false, 180.0f, SIT_TYPE },
     { 164,  -8.0f,  11.0f,  false, 180.0f, SIT_TYPE },

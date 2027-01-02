@@ -1,4 +1,5 @@
 #include "Compound.h"
+#include "Hq.h"
 #include "Interior.h"
 #include "Mod.h"
 #include "Team.h"
@@ -124,7 +125,7 @@ static void UpdateGate(int dt)
         const float d = sqrtf((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y));
         near = !Interior::Inside() && Compound::Built() && d < 150.0f;
         const float range = s_WantOpen ? CLOSE_AT : OPEN_AT;
-        s_WantOpen = near && (d < range || Team::AgentNear(x, y, range));
+        s_WantOpen = near && (d < range || Team::AgentNear(x, y, range) || Hq::CarNear(x, y, range));
     }
 
     if (!near)

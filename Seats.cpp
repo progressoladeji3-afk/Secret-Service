@@ -20,7 +20,7 @@ extern int (*ScreenGetHeight)();
 struct Seat { float x, back; bool up; float heading; };
 static const Seat SEATS[] = {
     // reception: the two-seater and the two sofas
-    {   0.6f,  6.5f,  false,   0.0f }, {  1.3f,   6.5f,  false,   0.0f },
+    { -0.35f,  6.25f, false, 180.0f }, {  0.35f,  6.25f, false, 180.0f },
     { -2.45f,  4.0f,  false, 270.0f }, { -2.45f,  4.7f,  false, 270.0f }, { -2.45f,  5.4f, false, 270.0f },
     {  2.45f,  4.0f,  false,  90.0f }, {  2.45f,  4.7f,  false,  90.0f }, {  2.45f,  5.4f, false,  90.0f },
     // canteen
@@ -82,12 +82,12 @@ void Seats::Update(int dt)
     if (s_Sitting >= 0)
     {
         if (!CleoFunctions::CHAR_ALIVE(actor) || !Interior::Inside()) { CleoFunctions::UNSEAT(actor); s_Sitting = -1; return; }
-        CleoFunctions::ANIMS_READY("INT_OFFICE");
-        if ((s_Again -= dt) <= 0) { s_Again = 3000; CleoFunctions::PLAY_ANIM_LOOP(actor, "OFF_Sit_Idle_Loop", "INT_OFFICE"); }
+        CleoFunctions::ANIMS_READY("PED");
+        if ((s_Again -= dt) <= 0) { s_Again = 3000; CleoFunctions::PLAY_ANIM_LOOP(actor, "SEAT_idle", "PED"); }
     }
     else if (Interior::Inside())
     {
-        CleoFunctions::ANIMS_READY("INT_OFFICE");
+        CleoFunctions::ANIMS_READY("PED");
         float mx, my;
         Compound::Local(p.x, p.y, mx, my);
         const float height = p.z - 1.0f - Compound::Floor();
