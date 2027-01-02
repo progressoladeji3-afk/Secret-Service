@@ -71836,7 +71836,7 @@ static const EmbeddedVoice SS_VOICES[] = {
     { "return_1", ss_voice_return_1, sizeof(ss_voice_return_1) },
     { "secure_1", ss_voice_secure_1, sizeof(ss_voice_secure_1) },
     { "promoted_1", ss_voice_promoted_1, sizeof(ss_voice_promoted_1) },
-    { "declined_1", ss_voice_rejected_1, sizeof(ss_voice_rejected_1) },
+    { "declined_1", ss_voice_declined_1, sizeof(ss_voice_declined_1) },
     { "failed_1", ss_voice_failed_1, sizeof(ss_voice_failed_1) },
     { "statusjob_1", ss_voice_statusjob_1, sizeof(ss_voice_statusjob_1) },
     { "statusfree_1", ss_voice_statusfree_1, sizeof(ss_voice_statusfree_1) },
